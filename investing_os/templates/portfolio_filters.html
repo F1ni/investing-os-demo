@@ -1,0 +1,22 @@
+<form class="scope-form" action="{{ filter_action or '/' }}" method="get">
+  <div class="field">
+    <label for="account">Account</label>
+    <select id="account" name="account">
+      <option value="">All accounts</option>
+      {% for option in summary.get("available_accounts", summary.scope.accounts) %}
+        <option value="{{ option.id }}" {% if selected_account == option.id %}selected{% endif %}>{{ option.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="as-of">Saved date</label>
+    <select id="as-of" name="as_of">
+      <option value="">Latest saved</option>
+      {% for option in summary.available_as_of_dates %}
+        <option value="{{ option }}" {% if selected_date == option %}selected{% endif %}>{{ option | date_label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit">Apply</button>
+  <span class="filter-status" role="status"></span>
+</form>

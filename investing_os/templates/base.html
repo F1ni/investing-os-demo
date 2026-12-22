@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Local Investing OS dashboard for portfolios and saved company research.">
+  <title>{% block title %}Investing OS{% endblock %}</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <script src="/static/theme-init.js"></script>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  {% block scripts %}{% endblock %}
+  <script src="/static/portfolio.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="wordmark" href="/" aria-label="Investing OS overview">
+        <span class="brand-mark" aria-hidden="true">IO</span>
+        <span class="wordmark-text">Investing OS</span>
+      </a>
+
+      <nav class="main-nav" id="primary-nav" aria-label="Main navigation">
+        {% set portfolio_query = '?account=' ~ (selected_account | default('') | urlencode) ~ '&as_of=' ~ (selected_date | default('') | urlencode) if selected_account or selected_date else '' %}
+        <a href="/" {% if active_page == 'overview' and not section %}aria-current="page"{% elif active_page in ['overview', 'watchlist', 'analysis'] %}aria-current="location"{% endif %}>Portfolio</a>
+        <a href="/performance" {% if active_page == 'performance' %}aria-current="page"{% endif %}>Performance</a>
+        <a href="/risk" {% if active_page == 'risk' %}aria-current="page"{% endif %}>Risk</a>
+        <a href="/dividends" {% if active_page == 'dividends' %}aria-current="page"{% endif %}>Dividends</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a href="/research" {% if active_page == 'research' %}aria-current="page"{% endif %}>Research</a>
+      </nav>
+
+      <div class="header-utils">
+        <span class="status-pill status-pill-info" title="Fictional portfolio data"><span class="status-dot" aria-hidden="true"></span>Demo mode</span>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" aria-pressed="false">☾ Dark</button>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  {% block subheader %}{% endblock %}
+
+  <main class="shell" id="main-content" tabindex="-1">
+    {% if active_page in ['overview', 'watchlist', 'analysis'] %}
+    <nav class="workspace-links" aria-label="Portfolio workspace">
+      <a href="/holdings{{ portfolio_query }}" {% if section == 'holdings' %}aria-current="page"{% endif %}>Holdings</a>
+      <a href="/transactions{{ portfolio_query }}" {% if section == 'transactions' %}aria-current="page"{% endif %}>Transactions</a>
+      <a href="/watchlist" {% if active_page == 'watchlist' %}aria-current="page"{% endif %}>Watchlist</a>
+      <a href="/analysis{{ portfolio_query }}" {% if active_page == 'analysis' %}aria-current="page"{% endif %}>Analysis reports</a>
+    </nav>
+    {% endif %}
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

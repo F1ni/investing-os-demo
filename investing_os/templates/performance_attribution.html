@@ -1,0 +1,27 @@
+<section class="panel full-panel">
+  <div class="section-heading">
+    <h2>Contribution by holding</h2>
+    <p>How each investment contributed to the GBP gain or loss, including recorded trades, linked fees and identified dividends. Individual returns require an unchanged position.</p>
+  </div>
+  {% if attribution.holdings %}
+  <p class="table-hint fine-print" aria-hidden="true">Scroll the table to see more columns.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Contribution by holding"><table class="detail-table">
+    <thead><tr><th scope="col">Holding</th><th scope="col" class="numeric">GBP contribution</th><th scope="col" class="numeric">Price effect</th><th scope="col" class="numeric">Currency effect</th><th scope="col" class="numeric">GBP holding return</th></tr></thead><tbody>
+    {% for row in attribution.holdings %}
+    <tr><th scope="row">{{ row.name }}</th><td class="numeric">{{ row.contribution_gbp | money }}</td><td class="numeric">{{ row.price_effect_gbp | money }}</td>
+      <td class="numeric">{{ row.currency_effect_gbp | money }}</td><td class="numeric">{{ row.total_return_pct_gbp | pct }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <dl class="key-metrics">
+    <div><dt>Dividends included above</dt><dd>{{ attribution.totals.dividends_gbp | money }}</dd></div>
+    <div><dt>Linked fees included above</dt><dd>{{ attribution.totals.linked_fees_gbp | money }}</dd></div>
+    <div><dt>Standalone fees</dt><dd>{{ attribution.totals.standalone_fees_gbp | money }}</dd></div>
+    <div><dt>Currency effect on cash</dt><dd>{{ attribution.totals.cash_currency_effect_gbp | money }}</dd></div>
+    <div><dt>Unexplained difference</dt><dd>{{ attribution.reconciliation.residual_gbp | money }}</dd></div>
+  </dl>
+  {% if attribution.reconciliation.status != 'reconciled' %}
+    <p class="fine-print">{{ attribution.reconciliation.reason | analytics_reason }}</p>
+  {% endif %}
+</section>

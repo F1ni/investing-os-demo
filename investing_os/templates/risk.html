@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Risk and allocation | Investing OS{% endblock %}
+{% block body %}
+<header class="page-head">
+  <div><h1>Risk and allocation</h1><p class="page-description">See what makes up the portfolio and how its recorded returns have varied.</p></div>
+</header>
+{% if message %}
+  <section class="panel empty-state"><h2>Risk view unavailable</h2><p>{{ message }}</p><a href="/risk">Open risk and allocation</a></section>
+{% elif not dates %}
+  <section class="panel empty-state"><h2>No snapshots yet</h2><p>Load the bundled fixture to see allocation.</p></section>
+{% else %}
+  <form class="scope-form" action="/risk" method="get">
+    {% include "analytics_filters.html" %}
+    <div class="field">
+      <label for="compare-account">Compare returns with</label>
+      <select id="compare-account" name="compare_account">
+        <option value="">Choose an account</option>
+        {% for item in accounts if item.id != selected_account %}
+          <option value="{{ item.id }}" {% if compare_account == item.id %}selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit">Apply</button>
+  </form>
+  {% if result.denominator_gbp is none %}
+    <p class="inline-notice">Full GBP weights are unavailable. Valued subtotal {{ result.valued_subtotal_gbp | money }}.</p>
+  {% endif %}
+  <section class="panel full-panel">
+    <div class="section-heading"><h2>Portfolio mix and return variability</h2><p>Each weight is a share of the portfolio’s GBP value, including cash.</p></div>
+    <dl class="key-metrics">
+      <div><dt>Cash weight</dt><dd>{{ result.cash_weight_pct | pct }}</dd></div>
+      <div><dt>Largest holding</dt><dd>{{ result.concentration.largest_holding.label if result.concentration and result.concentration.largest_holding else 'Unavailable' }}</dd></div>
+      <div><dt>Annualised volatility</dt><dd>{{ result.historical_risk.get("annualised_volatility_pct") | pct }}</dd></div>
+      {% set correlation = result.historical_risk.get("correlation", {}) %}
+      <div><dt>Return correlation</dt><dd>{{ "%.3f" | format(correlation.pearson | float) if correlation.get('pearson') is not none else 'Unavailable' }}</dd></div>
+    </dl>
+    <p class="fine-print">{{ result.historical_risk.basis }}{% if result.historical_risk.reason %} {{ result.historical_risk.reason | analytics_reason }}{% endif %}</p>
+    {% if correlation.get('eligible_observations') is not none %}
+      <p class="fine-print">Correlation uses {{ correlation.eligible_observations }} of {{ correlation.expected_observations }} month-end intervals. {% if 'comparison_account_included_in_combined_scope' in correlation.get('qualifications', []) %}The combined portfolio includes the selected account.{% endif %}</p>
+    {% endif %}
+    <details class="method-details">
+      <summary>What volatility and correlation mean</summary>
+      <div>
+        <p>Volatility measures how much returns varied in the recorded period. The annualised figure puts that variability on a yearly scale.</p>
+        <p>Correlation ranges from −1 to +1 and describes how two return series moved together on matching dates. A positive value means they tended to move together. A negative value means they tended to move in opposite directions.</p>
+      </div>
+    </details>
+  </section>
+  {% for dimension, allocation in result.allocations.items() %}
+  <section class="panel full-panel">
+    <div class="section-heading"><h2>{{ labels[dimension] }}</h2><p>{{ allocation.basis }} Share of absolute exposure with a known category is {{ allocation.coverage_pct | pct }}.</p></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="{{ labels[dimension] }} allocation"><table>
+      <thead><tr><th scope="col">Group</th><th scope="col" class="numeric">GBP value</th><th scope="col" class="numeric">Portfolio weight</th></tr></thead><tbody>
+      {% for row in allocation.rows %}
+        <tr><th scope="row">{{ row.label }}</th><td class="numeric">{{ row.value_gbp | money }}</td><td class="numeric">{{ row.weight_pct | pct }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+  <p class="inline-notice">{{ result.etf_look_through.reason | analytics_reason }}</p>
+  {% if holdings and result.denominator_gbp is not none %}
+  <section class="panel full-panel">
+    <div class="section-heading"><h2>What if you moved cash into a holding?</h2><p>Enter an amount to see how the portfolio mix would change at saved prices and exchange rates. The calculation leaves out fees and any effect on the market price.</p></div>
+    <form class="scope-form" action="/risk" method="get">
+      <input type="hidden" name="account" value="{{ selected_account }}">
+      <input type="hidden" name="as_of" value="{{ selected_date }}">
+      <input type="hidden" name="compare_account" value="{{ compare_account }}">
+      <div class="field"><label for="holding">Existing holding</label><select id="holding" name="holding">
+        {% for item in holdings %}<option value="{{ item.instrument_id }}" {% if holding == item.instrument_id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+      </select></div>
+      <div class="field"><label for="amount-gbp">GBP cash amount</label><input id="amount-gbp" name="amount_gbp" type="text" inputmode="decimal" value="{{ amount_gbp }}" required></div>
+      <button type="submit">Calculate</button>
+    </form>
+    {% if result.hypothetical %}
+      <p class="page-description">Cash weight moves from {{ result.hypothetical.before.cash_weight_pct | pct }} to {{ result.hypothetical.after.cash_weight_pct | pct }}.</p>
+      <p class="fine-print">{{ result.hypothetical.assumptions.valuation }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

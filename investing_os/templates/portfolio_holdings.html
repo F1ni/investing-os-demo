@@ -1,0 +1,48 @@
+<section class="panel full-panel" aria-labelledby="holdings-heading">
+  <div class="section-heading">
+    <h2 id="holdings-heading">Open holdings</h2>
+    <p>Investments held on the selected date. Weight is each holding’s share of total GBP value, including cash.</p>
+  </div>
+  {% if summary.holdings %}
+    <p class="table-hint fine-print" aria-hidden="true">Scroll the table to see more columns.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Holdings table">
+      <table class="detail-table">
+        <thead>
+          <tr><th scope="col">Investment</th><th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Unit price</th><th scope="col" class="numeric">Value</th><th scope="col" class="numeric">Remaining cost</th><th scope="col" class="numeric">Weight</th><th scope="col" class="numeric">Unrealised gain</th></tr>
+        </thead>
+        <tbody>
+          {% for holding in summary.holdings %}
+            <tr>
+              <th scope="row">{{ holding.name }}<small>{{ holding.quote_currency }}</small></th>
+              <td class="numeric">{{ holding.quantity | quantity }}</td>
+              <td class="numeric">{{ holding.quote | money(holding.quote_unit) }}</td>
+              <td class="numeric">
+                {{ holding.value_gbp | money }}{% if holding.quote_currency != 'GBP' %}<small>{{ holding.value_native | money(holding.quote_currency) }} native</small>{% endif %}
+                {% set reason = holding.unavailable.get('value_gbp') | reason_label %}
+                {% if reason %}<small>{{ reason }}</small>{% endif %}
+              </td>
+              <td class="numeric">{{ holding.remaining_basis_gbp | money }}{% if holding.quote_currency != 'GBP' %}<small>{{ holding.remaining_basis_native | money(holding.quote_currency) }} native</small>{% endif %}</td>
+              <td class="numeric">{{ holding.weight_pct | pct }}</td>
+              <td class="numeric">
+                {{ holding.unrealised_gain_gbp | money }}{% if holding.unrealised_gain_pct_gbp is not none %}<small>{{ holding.unrealised_gain_pct_gbp | pct }} GBP</small>{% endif %}
+                {% if holding.quote_currency != 'GBP' %}<small>{{ holding.unrealised_gain_native | money(holding.quote_currency) }} native{% if holding.unrealised_gain_pct_native is not none %} ({{ holding.unrealised_gain_pct_native | pct }}){% endif %}</small>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="fine-print">No open holdings in this scope at the selected snapshot.</p>
+  {% endif %}
+  <details class="method-details">
+    <summary>How gains are measured</summary>
+    <div>
+      <p>Unrealised gain is what a holding is worth on the saved date minus the original cost of the units still held.</p>
+      <p>Realised gain is what a sale brought in minus the original cost of the units sold and any fees linked to that sale. Tax gains and cash-flow-adjusted returns use separate calculations.</p>
+    </div>
+  </details>
+  {% if summary.realised %}
+    {% include "portfolio_sales.html" %}
+  {% endif %}
+</section>

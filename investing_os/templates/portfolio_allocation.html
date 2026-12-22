@@ -1,0 +1,28 @@
+<section class="panel allocation-panel" aria-labelledby="allocation-heading">
+  <div class="section-heading">
+    <h2 id="allocation-heading">Allocation</h2>
+    <p>How the portfolio is split between cash and investments.</p>
+  </div>
+  {% if allocation %}
+    <div class="allocation-content">
+      {% if chart_available %}
+        <div class="allocation-chart" id="allocation-chart" aria-hidden="true" hidden></div>
+      {% endif %}
+      <table class="allocation-table">
+        <caption class="sr-only">Allocation by asset and GBP value</caption>
+        <thead><tr><th scope="col">Asset</th><th scope="col" class="numeric">Value</th></tr></thead>
+        <tbody>
+          {% for row in allocation %}
+            <tr data-allocation="{{ row.value if row.value is not none else '' }}">
+              <th scope="row">{% if chart_available %}<span class="allocation-key" data-colour="{{ loop.index0 % 6 }}" aria-hidden="true"></span>{% endif %}<span class="allocation-label">{{ row.label }}</span></th>
+              <td class="numeric">{{ row.value | money }}{% if row.weight is not none %}<small>{{ row.weight | pct }} of portfolio</small>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not chart_available %}<p class="fine-print">A chart is available when all values are known, none are negative and the total is above zero.</p>{% endif %}
+  {% else %}
+    <p class="fine-print">No cash or holdings to allocate for this snapshot.</p>
+  {% endif %}
+</section>

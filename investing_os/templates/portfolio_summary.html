@@ -1,0 +1,41 @@
+<section class="panel summary-panel" aria-labelledby="value-heading">
+  <div class="summary-values">
+    <div class="portfolio-value">
+      <h2 id="value-heading">Portfolio value in GBP</h2>
+      {% if summary.totals.total_value_gbp is not none %}
+        <strong class="display-amount">{{ summary.totals.total_value_gbp | money }}</strong>
+        <p>Cash and investments at the selected date.</p>
+      {% else %}
+        <strong class="display-amount amount-unavailable">Unavailable</strong>
+        <p>Items with a known value total <strong>{{ summary.totals.valued_subtotal_gbp | money }}</strong>.</p>
+      {% endif %}
+    </div>
+    <dl class="key-metrics">
+      <div><dt>Holdings</dt><dd>{{ summary.totals.holdings_gbp | money }}</dd></div>
+      <div><dt>Cash</dt><dd>{{ summary.totals.cash_gbp | money }}</dd></div>
+      <div><dt>Gain on sales</dt><dd>{{ summary.totals.realised_gain_gbp | money }}</dd></div>
+      <div><dt>Gain on open holdings</dt><dd>{{ summary.totals.unrealised_gain_gbp | money }}</dd></div>
+    </dl>
+  </div>
+  <div class="snapshot-card">
+    <h2>Saved data</h2>
+    <p class="status-line {% if summary.reconciled %}status-ok{% endif %}">
+      <span class="status-dot" aria-hidden="true"></span>
+      {% if summary.reconciled %}Balances checked{% elif summary.reconciled is false %}Balances differ{% else %}Balances unverified{% endif %}
+    </p>
+    <p class="fine-print">{% if summary.reconciled %}Cash and share quantities match the sample records.{% else %}The sample records did not confirm cash and share quantities.{% endif %}</p>
+    <p class="fine-print">{% if summary.freshness.historical %}Earlier snapshot. Latest saved date {{ summary.freshness.latest_committed_as_of | date_label }}.{% else %}Latest saved snapshot. Prices and exchange rates reflect the selected date.{% endif %}</p>
+    <details class="method-details">
+      <summary>Import details</summary>
+      <dl class="data-stamps">
+        <div><dt>As of</dt><dd>{{ summary.as_of | date_label }}</dd></div>
+        <div><dt>Imported</dt><dd>{{ summary.imported_at | timestamp_label }}</dd></div>
+        <div><dt>Revision</dt><dd>{{ summary.revision }}</dd></div>
+      </dl>
+    </details>
+  </div>
+</section>
+
+{% if summary.totals.realised_gain_gbp is none or summary.totals.unrealised_gain_gbp is none %}
+  <p class="inline-notice"><strong>Some GBP gains are unavailable.</strong> These figures need the original investment cost and an exchange rate for each relevant foreign-currency trade.</p>
+{% endif %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Company research · Investing OS{% endblock %}
+{% block body %}
+  <header class="page-head">
+    <div>
+      <span class="research-level-badge">Deep Research Library</span>
+      <h1>Company research</h1>
+      <p class="page-description">Saved company reviews, financial analyses and earnings updates — separate from your portfolio balances, newest first.</p>
+    </div>
+  </header>
+  {% if reports %}
+  <section class="panel full-panel" aria-labelledby="saved-reports-heading">
+    <div class="section-heading">
+      <h2 id="saved-reports-heading">Saved reports ({{ reports | length }})</h2>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Saved company research">
+      <table>
+        <thead><tr><th scope="col">Report</th><th scope="col">Research date</th><th scope="col">Reporting period</th></tr></thead>
+        <tbody>
+          {% for item in reports %}
+          <tr>
+            <th scope="row">
+              <a href="/research/{{ item.company }}/{{ item.id }}">{{ item.title }}</a>
+              <small>{{ item.kind | replace("-", " ") | capitalize }}</small>
+              {% if item.html_companion_status == 'missing' %}<small>Standalone HTML missing</small>
+              {% elif item.html_companion_status == 'invalid' %}<small>Standalone HTML unavailable</small>{% endif %}
+              {% if item.predecessor_available %}<small><a href="/research/{{ item.company }}/{{ item.predecessor }}">Previous edition</a></small>
+              {% elif item.predecessor %}<small>Previous edition unavailable</small>{% endif %}
+            </th>
+            <td><time datetime="{{ item.file_date }}">{{ item.file_date | date_label }}</time>{% if not item.research_date %}<small>From filename</small>{% endif %}</td>
+            <td>{{ item.reporting_period or 'Unavailable' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <section class="panel empty-state">
+    <h2>No company reports found</h2>
+    <p>New dated company Markdown reports appear here when saved in the local research library.</p>
+  </section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+<section class="panel full-panel" aria-labelledby="transactions-heading">
+  <div class="section-heading">
+    <h2 id="transactions-heading">Transaction history</h2>
+    <p>Activity through {{ summary.as_of | date_label }}. Conversions to GBP use the exchange rate on the transaction date when available.</p>
+  </div>
+  {% if summary.transactions %}
+    <p class="table-hint fine-print" aria-hidden="true">Scroll the table to see more columns.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Transaction history table">
+      <table class="detail-table">
+        <thead>
+          <tr><th scope="col">Date</th>{% if not selected_account %}<th scope="col">Account</th>{% endif %}<th scope="col">Type</th><th scope="col">Instrument</th><th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Cash movement</th><th scope="col" class="numeric">GBP equivalent</th></tr>
+        </thead>
+        <tbody>
+          {% for event in summary.transactions | reverse %}
+            <tr>
+              <td><time datetime="{{ event.date }}">{{ event.date | date_label }}</time></td>
+              {% if not selected_account %}<td>{{ account_names[event.account_id] }}</td>{% endif %}
+              <th scope="row">{{ event.kind | replace('_', ' ') | capitalize }}</th>
+              <td>{{ event.instrument_name or event.instrument_id or '—' }}</td>
+              <td class="numeric">{% if event.split_multiplier is not none %}×{{ event.split_multiplier | quantity }}{% else %}{{ event.quantity | quantity }}{% endif %}</td>
+              <td class="numeric">{{ event.cash | money(event.cash_currency) }}</td>
+              <td class="numeric">
+                {{ event.cash_gbp | money }}
+                {% set reason = event.unavailable.get('cash_gbp') | reason_label %}
+                {% if reason %}<small>{{ reason }}</small>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="fine-print">No recorded transactions in this scope through the snapshot date.</p>
+  {% endif %}
+</section>

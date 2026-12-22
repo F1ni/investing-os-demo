@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Holdings' if section == 'holdings' else 'Transactions' }} | Investing OS{% endblock %}
+{% block body %}
+<header class="page-head">
+  <div><h1>{{ 'Holdings' if section == 'holdings' else 'Transactions' }}</h1>
+    {% if summary and summary.status == 'ready' %}
+      <p class="page-description">{% if selected_account %}{{ summary.scope.accounts[0].label }} account{% else %}All accounts{% endif %} <span aria-hidden="true">·</span> {{ summary.as_of | date_label }}</p>
+    {% endif %}
+  </div>
+  {% if summary and summary.available_as_of_dates %}{% include "portfolio_filters.html" %}{% endif %}
+</header>
+{% if message %}
+  <section class="panel empty-state"><h2>Portfolio data unavailable</h2><p>{{ message }}</p><a class="text-link" href="/{{ section }}">Open latest {{ section }}</a></section>
+{% elif summary.status != 'ready' %}
+  <section class="panel empty-state"><h2>No confirmed balances for this selection</h2><p>Choose a saved date or load the sample portfolio.</p></section>
+{% elif section == 'holdings' %}
+  {% include "portfolio_holdings.html" %}
+{% else %}
+  {% include "portfolio_transactions.html" %}
+{% endif %}
+{% endblock %}

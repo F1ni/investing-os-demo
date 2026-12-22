@@ -1,0 +1,22 @@
+<div class="sales">
+  <h3>Realised gains from recorded sales</h3>
+  <p class="table-hint fine-print" aria-hidden="true">Scroll the table to see more columns.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Realised gains table">
+    <table class="detail-table">
+      <thead><tr><th scope="col">Investment</th><th scope="col" class="numeric">Net proceeds</th><th scope="col" class="numeric">Cost of units sold</th><th scope="col" class="numeric">Realised gain</th></tr></thead>
+      <tbody>
+        {% for sale in summary.realised %}
+          <tr>
+            <th scope="row">{{ sale.name }}</th>
+            <td class="numeric">{{ sale.net_proceeds_gbp | money }}{% if sale.currency != 'GBP' %}<small>{{ sale.net_proceeds_native | money(sale.currency) }} native</small>{% endif %}</td>
+            <td class="numeric">{{ sale.disposed_basis_gbp | money }}{% if sale.currency != 'GBP' %}<small>{{ sale.disposed_basis_native | money(sale.currency) }} native</small>{% endif %}</td>
+            <td class="numeric">
+              {{ sale.gain_gbp | money }}{% if sale.gain_pct_gbp is not none %}<small>{{ sale.gain_pct_gbp | pct }} GBP</small>{% endif %}
+              {% if sale.currency != 'GBP' %}<small>{{ sale.gain_native | money(sale.currency) }} native{% if sale.gain_pct_native is not none %} ({{ sale.gain_pct_native | pct }}){% endif %}</small>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

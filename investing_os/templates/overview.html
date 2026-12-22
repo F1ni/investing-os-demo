@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Portfolio overview | Investing OS{% endblock %}
+{% block scripts %}
+{% if chart_available %}
+  <script src="/static/vendor/echarts.min.js" defer></script>
+{% endif %}
+{% endblock %}
+{% block body %}
+  <header class="page-head">
+    <div>
+      <h1>Portfolio overview</h1>
+      {% if summary and summary.status == 'ready' %}
+        <p class="page-description">{% if selected_account %}{{ summary.scope.accounts[0].label }} account{% else %}Combined view across {{ summary.scope.accounts | length }} accounts{% endif %} <span aria-hidden="true">·</span> {{ summary.as_of | date_label }}</p>
+      {% else %}
+        <p class="page-description">Sample balances, holdings and transactions.</p>
+      {% endif %}
+    </div>
+    {% if summary and summary.available_as_of_dates %}
+      {% include "portfolio_filters.html" %}
+    {% endif %}
+  </header>
+
+  {% if refresh_warning %}
+    <p class="inline-notice" role="status">{{ refresh_warning }}</p>
+  {% endif %}
+
+  {% if message %}
+    <section class="panel empty-state" aria-labelledby="load-error">
+      <h2 id="load-error">Portfolio unavailable</h2>
+      <p>{{ message }}</p>
+      <a class="text-link" href="/">Open latest overview</a>
+    </section>
+  {% elif summary.status == 'empty' %}
+    <section class="panel empty-state" aria-labelledby="empty-portfolio">
+      <h2 id="empty-portfolio">No saved portfolio yet</h2>
+      <p>Run this command from the repository to load the sample portfolio.</p>
+      <code>python -m investing_os ingest-demo</code>
+    </section>
+  {% elif summary.status == 'unavailable' %}
+    <section class="panel empty-state" aria-labelledby="missing-portfolio">
+      <h2 id="missing-portfolio">Snapshot unavailable</h2>
+      {% if summary.reconciled is false %}
+        <p>The cash or share quantities differ from the saved records for {{ summary.as_of | date_label }}.</p>
+      {% else %}
+        <p>Choose a saved date and account together, or go back to the latest combined view.</p>
+      {% endif %}
+      <a class="text-link" href="/">Open latest overview</a>
+    </section>
+  {% else %}
+    {% include "portfolio_summary.html" %}
+    <div class="two-column">
+      {% include "portfolio_allocation.html" %}
+      {% include "portfolio_cash.html" %}
+    </div>
+    {% include "portfolio_holdings.html" %}
+    {% include "portfolio_transactions.html" %}
+  {% endif %}
+  <section class="research-link" aria-labelledby="research-heading">
+    <div><h2 id="research-heading">Company research</h2><p>Open the local library of saved company reports.</p></div>
+    <a class="text-link" href="/research">Browse research <span aria-hidden="true">→</span></a>
+  </section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Dividends | Investing OS{% endblock %}
+{% block body %}
+<header class="page-head"><div><h1>Dividends</h1><p class="page-description">Investment income paid into cash through the selected date.</p></div></header>
+{% if message %}
+  <section class="panel empty-state"><h2>Dividend data unavailable</h2><p>{{ message }}</p></section>
+{% elif not dates %}
+  <section class="panel empty-state"><h2>No snapshots yet</h2><p>Load the bundled fixture to see dividend income.</p></section>
+{% else %}
+  <form class="scope-form" action="/dividends" method="get">{% include "analytics_filters.html" %}<button type="submit">Apply</button></form>
+  <section class="panel full-panel">
+    <div class="section-heading"><h2>Dividend payments</h2><p>GBP amounts use the exchange rate on the payment date when available.</p></div>
+    {% if dividend_rows %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Dividend payments"><table>
+        <thead><tr><th scope="col">Date</th><th scope="col">Holding</th><th scope="col" class="numeric">Cash received</th><th scope="col" class="numeric">GBP equivalent</th></tr></thead><tbody>
+        {% for row in dividend_rows %}
+          <tr><th scope="row">{{ row.date | date_label }}</th><td>{{ row.instrument_name }}</td><td class="numeric">{{ row.cash | money(row.cash_currency) }}</td><td class="numeric">{{ row.cash_gbp | money }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% elif result.status == 'ready' %}
+      <p>No dividend payments are in this scope.</p>
+    {% else %}
+      <p>The selected snapshot is unavailable.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+<section class="panel cash-panel" aria-labelledby="cash-heading">
+  <div class="section-heading">
+    <h2 id="cash-heading">Cash balances</h2>
+    <p>Cash by currency, converted to pounds using the saved date’s exchange rates.</p>
+  </div>
+  {% if summary.cash %}
+    <table>
+      <caption class="sr-only">Cash balances in original currency and GBP</caption>
+      <thead><tr><th scope="col">Currency</th><th scope="col" class="numeric">Balance</th><th scope="col" class="numeric">GBP</th></tr></thead>
+      <tbody>
+        {% for balance in summary.cash %}
+          <tr>
+            <th scope="row">{{ balance.currency }}</th>
+            <td class="numeric">{{ balance.amount | money(balance.currency) }}</td>
+            <td class="numeric">
+              {{ balance.value_gbp | money }}
+              {% if balance.gbp_per_unit is not none and balance.currency != 'GBP' %}
+                <small>{{ balance.gbp_per_unit | quantity }} GBP per {{ balance.currency }}</small>
+              {% elif balance.value_gbp is none %}
+                <small>{{ balance.unavailable.get('value_gbp') | reason_label }}</small>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="fine-print">No cash balances for this snapshot.</p>
+  {% endif %}
+</section>

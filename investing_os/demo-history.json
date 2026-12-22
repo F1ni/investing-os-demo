@@ -1,0 +1,43 @@
+[
+  {
+    "as_of": "2025-02-28",
+    "events": [
+      {"id": "february-funding", "account": "long-term", "date": "2025-02-28", "kind": "deposit", "currency": "GBP", "cash": "100"}
+    ],
+    "observations": {
+      "long-term": {"cash": {"GBP": "808.80"}, "positions": {"sample-uk": "2"}},
+      "income": {"cash": {"USD": "320"}, "positions": {"sample-us": "1.25"}},
+      "reserve": {"cash": {"GBP": "575"}, "positions": {}}
+    },
+    "prices": {"sample-uk": "116", "sample-us": "165"},
+    "gbp_per_currency": {"GBP": "1", "USD": "0.79"}
+  },
+  {
+    "as_of": "2025-03-31",
+    "events": [
+      {"id": "march-payout", "account": "income", "date": "2025-03-31", "kind": "dividend", "currency": "USD", "cash": "5", "instrument": "sample-us"},
+      {"id": "march-withdrawal", "account": "reserve", "date": "2025-03-31", "kind": "withdrawal", "currency": "GBP", "cash": "-50"}
+    ],
+    "observations": {
+      "long-term": {"cash": {"GBP": "808.80"}, "positions": {"sample-uk": "2"}},
+      "income": {"cash": {"USD": "325"}, "positions": {"sample-us": "1.25"}},
+      "reserve": {"cash": {"GBP": "525"}, "positions": {}}
+    },
+    "prices": {"sample-uk": "109", "sample-us": "157"},
+    "gbp_per_currency": {"GBP": "1", "USD": "0.78"},
+    "dated_fx": {"2025-03-31": {"USD": "0.78"}}
+  },
+  {
+    "as_of": "2025-04-30",
+    "events": [
+      {"id": "april-fee", "account": "long-term", "date": "2025-04-30", "kind": "fee", "currency": "GBP", "cash": "-2"}
+    ],
+    "observations": {
+      "long-term": {"cash": {"GBP": "806.80"}, "positions": {"sample-uk": "2"}},
+      "income": {"cash": {"USD": "325"}, "positions": {"sample-us": "1.25"}},
+      "reserve": {"cash": {"GBP": "525"}, "positions": {}}
+    },
+    "prices": {"sample-uk": "118", "sample-us": "162"},
+    "gbp_per_currency": {"GBP": "1", "USD": "0.82"}
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "as_of": "2025-01-31",
+  "accounts": {
+    "long-term": "Long-term",
+    "income": "Income",
+    "reserve": "Reserve"
+  },
+  "instruments": {
+    "sample-uk": {"name": "Synthetic UK Equity", "currency": "GBP"},
+    "sample-us": {"name": "Synthetic US Equity", "currency": "USD"}
+  },
+  "events": [
+    {"id": "funding", "account": "long-term", "date": "2025-01-02", "kind": "deposit", "currency": "GBP", "cash": "1000"},
+    {"id": "buy-uk", "account": "long-term", "date": "2025-01-05", "kind": "buy", "currency": "GBP", "cash": "-250", "instrument": "sample-uk", "quantity": "2.5"},
+    {"id": "sell-uk", "account": "long-term", "date": "2025-01-10", "kind": "sell", "currency": "GBP", "cash": "60", "instrument": "sample-uk", "quantity": "-0.5"},
+    {"id": "trade-fee", "account": "long-term", "date": "2025-01-10", "kind": "fee", "currency": "GBP", "cash": "-1.20"},
+    {"id": "move-cash", "account": "long-term", "date": "2025-01-15", "kind": "transfer", "currency": "GBP", "cash": "-100", "transfer": "between-accounts"},
+    {"id": "funding", "account": "income", "date": "2025-01-03", "kind": "deposit", "currency": "USD", "cash": "500"},
+    {"id": "buy-us", "account": "income", "date": "2025-01-06", "kind": "buy", "currency": "USD", "cash": "-187.50", "instrument": "sample-us", "quantity": "1.25"},
+    {"id": "payout", "account": "income", "date": "2025-01-20", "kind": "dividend", "currency": "USD", "cash": "7.50", "instrument": "sample-us"},
+    {"id": "funding", "account": "reserve", "date": "2025-01-04", "kind": "deposit", "currency": "GBP", "cash": "500"},
+    {"id": "move-cash", "account": "reserve", "date": "2025-01-15", "kind": "transfer", "currency": "GBP", "cash": "100", "transfer": "between-accounts"},
+    {"id": "cash-out", "account": "reserve", "date": "2025-01-25", "kind": "withdrawal", "currency": "GBP", "cash": "-25"}
+  ],
+  "observations": {
+    "long-term": {"cash": {"GBP": "708.80"}, "positions": {"sample-uk": "2"}},
+    "income": {"cash": {"USD": "320"}, "positions": {"sample-us": "1.25"}},
+    "reserve": {"cash": {"GBP": "575"}, "positions": {}}
+  },
+  "prices": {"sample-uk": "112.50", "sample-us": "160"},
+  "gbp_per_currency": {"GBP": "1", "USD": "0.80"}
+}

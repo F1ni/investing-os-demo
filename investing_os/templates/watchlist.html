@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Watchlist | Investing OS{% endblock %}
+{% block body %}
+<header class="page-head">
+  <div><h1>Watchlist</h1><p class="page-description">Sample investments tracked alongside the portfolio.</p></div>
+</header>
+<section class="panel full-panel">
+  <div class="section-heading"><h2>Saved prices</h2><p>{% if as_of %}{{ as_of | date_label }}{% else %}Load the sample portfolio to see prices.{% endif %}</p></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Watchlist prices"><table>
+    <thead><tr><th scope="col">Investment</th><th scope="col">Listing currency</th><th scope="col" class="numeric">Unit price</th></tr></thead><tbody>
+    {% for item in items %}{% set holding = marked.get(item.instrument_id) %}
+      <tr><th scope="row">{{ item.label }}</th><td>{{ item.currency }}</td><td class="numeric">{{ holding.quote | money(holding.quote_unit) if holding else 'Unavailable' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

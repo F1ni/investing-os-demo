@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Performance | Investing OS{% endblock %}
+{% block scripts %}
+  {% if result and result.valuations | length > 1 %}
+    <script src="/static/vendor/echarts.min.js" defer></script>
+    <script src="/static/history-chart.js" defer></script>
+  {% endif %}
+{% endblock %}
+{% block body %}
+<header class="page-head">
+  <div><h1>Performance</h1><p class="page-description">Separate investment gains from deposits and withdrawals.</p></div>
+</header>
+{% if message %}
+  <section class="panel empty-state"><h2>Performance unavailable</h2><p>{{ message }}</p><a href="/performance">Open performance</a></section>
+{% elif not dates %}
+  <section class="panel empty-state"><h2>No snapshots yet</h2><p>Run <code>python -m investing_os ingest-demo --history</code> to load the synthetic history.</p></section>
+{% else %}
+  <form class="scope-form" action="/performance" method="get">
+    {% include "analytics_filters.html" %}
+    <div class="field"><label for="start">Start date</label><select id="start" name="start" aria-describedby="return-window-help">
+      <option value="">Earliest saved</option>
+      {% for day in dates %}<option value="{{ day }}" {% if selected_start == day %}selected{% endif %}>{{ day | date_label }}</option>{% endfor %}
+    </select></div>
+    <div class="field"><label for="period">Range ending on selected date</label><select id="period" name="period" aria-describedby="return-window-help">
+      <option value="">Use start date</option>
+      {% for key, label in periods.items() %}<option value="{{ key }}" {% if selected_period == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <button type="submit">Apply</button>
+    <p class="filter-hint fine-print" id="return-window-help">Choose a start date or a range.</p>
+  </form>
+  <section class="panel full-panel">
+    <div class="section-heading"><h2>Returns in GBP</h2><p>{{ result.window.start | date_label }} to {{ result.window.end | date_label }}</p></div>
+    {% if not result.metrics %}
+      <p>{{ result.unavailable.get("window") | analytics_reason }}</p>
+    {% else %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Portfolio returns"><table>
+        <thead><tr><th scope="col">Measure</th><th scope="col" class="numeric">Result</th><th scope="col">Data notes</th></tr></thead><tbody>
+        {% for key, label in labels.items() %}
+          {% set metric = attribution.benchmark.return_pct if key == 'benchmark_return_pct' else result.metrics[key] %}
+          <tr><th scope="row">{{ label }}</th><td class="numeric">{{ metric.value | money if key == 'investment_gain_gbp' else metric.value | pct }}</td>
+            <td>{{ metric.reason | analytics_reason }}{% if metric.get('short_period') %} Expressing a short period as an annual rate can amplify changes.{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <details class="method-details">
+        <summary>What the return measures mean</summary>
+        <div>
+          <p>Investment gain is the change in portfolio value after subtracting net deposits. A deposit increases the balance without creating a gain.</p>
+          <p>Time-weighted return combines returns across the window while adjusting for the effect of deposits and withdrawals. Money-weighted return reflects when and how much money entered or left the portfolio and expresses the result as an annual rate.</p>
+          <p>Drawdown measures the fall from a previous high. Saved snapshots can miss lower values between dates.</p>
+        </div>
+      </details>
+    {% endif %}
+  </section>
+  {% if result.valuations %}
+    <section class="panel full-panel">
+      <div class="section-heading"><h2>Saved portfolio values</h2><p>Each dot is a saved value. Changes between dots can include deposits and withdrawals.</p></div>
+      <div class="history-chart" id="history-chart" aria-hidden="true" hidden></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Saved portfolio values"><table id="valuation-history">
+        <thead><tr><th scope="col">Date</th><th scope="col" class="numeric">Value</th><th scope="col">Data revision</th></tr></thead><tbody>
+        {% for item in result.valuations %}
+          <tr data-date="{{ item.date }}" data-value="{{ item.value_gbp if item.value_gbp is not none else '' }}">
+            <th scope="row">{{ item.date | date_label }}</th><td class="numeric">{{ item.value_gbp | money }}</td><td>{{ item.revision }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  {% endif %}
+  {% if attribution.totals %}
+    {% include "performance_attribution.html" %}
+  {% endif %}
+{% endif %}
+{% endblock %}

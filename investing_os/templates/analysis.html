@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Analysis reports | Investing OS{% endblock %}
+{% block body %}
+<header class="page-head">
+  <div><h1>Analysis reports</h1><p class="page-description">Review the portfolio’s value, investment gain and largest holding.</p></div>
+</header>
+{% if dates %}
+  <form class="scope-form" action="/analysis" method="get">{% include "analytics_filters.html" %}<button type="submit">Apply</button></form>
+{% endif %}
+{% if result.status == 'ready' %}
+<section class="panel full-panel">
+  <div class="section-heading"><h2>Sample portfolio review</h2><p>{{ result.as_of | date_label }} · {{ result.source }} · revision {{ result.revision }}</p></div>
+  <dl class="key-metrics">
+    <div><dt>Portfolio value</dt><dd>{{ result.totals.total_value_gbp | money }}</dd></div>
+    <div><dt>Cash</dt><dd>{{ result.totals.cash_gbp | money }}</dd></div>
+    <div><dt>Investment gain</dt><dd>{{ result.performance_metrics.investment_gain_gbp.value | money }}</dd>
+      {% if result.performance_window.start and result.performance_window.end %}
+        <p class="fine-print">{{ result.performance_window.start | date_label }} to {{ result.performance_window.end | date_label }}</p>
+      {% endif %}
+    </div>
+    <div><dt>Largest holding</dt><dd>{{ result.concentration.largest_holding.label if result.concentration and result.concentration.largest_holding else 'Unavailable' }}</dd></div>
+  </dl>
+  <p class="page-description">A deposit increases the balance without creating a gain. The performance page shows the return dates and how the calculation treats deposits and withdrawals.</p>
+  <p class="page-description"><a href="/performance?account={{ selected_account | urlencode }}&amp;end={{ result.as_of | urlencode }}">Review performance</a> · <a href="/risk?account={{ selected_account | urlencode }}&amp;as_of={{ result.as_of | urlencode }}">Review allocation and risk</a></p>
+</section>
+{% else %}
+<section class="panel empty-state"><h2>Analysis unavailable</h2><p>{{ message or ('Choose a reconciled snapshot.' if dates else 'Import the synthetic fixture to generate a review.') }}</p></section>
+{% endif %}
+{% endblock %}
