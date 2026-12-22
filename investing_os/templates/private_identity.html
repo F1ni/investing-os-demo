@@ -1,0 +1,21 @@
+{% macro security_badge(row, small=false) -%}
+  <span class="ios-badge{% if small %} ios-badge-sm{% endif %}" data-tone="{{ row | badge_tone }}" aria-hidden="true">{{ row | badge_label }}</span>
+{%- endmacro %}
+
+{% macro security_name(row, selected_account='') -%}
+  {% set record = row.identity | default(none) %}
+  {% set inst_key = row.canonical_key | default(none) %}
+  {% set inst_href = ('/instrument/' ~ (inst_key | urlencode) ~ ('?account=' ~ (selected_account | urlencode) if selected_account else '')) if inst_key else none %}
+  {% if record and record.status in ['verified', 'historical'] %}
+    {% if inst_href %}<a class="private-security-link private-security-name" href="{{ inst_href }}">{{ record.name }}</a>{% else %}<span class="private-security-name">{{ record.name }}</span>{% endif %}
+    <span class="private-security-meta">{{ record.ticker }}{% if record.listing %} · {{ record.listing.exchange }}{% endif %}</span>
+    {% if record.successor %}
+      <span class="private-security-meta">Successor {{ record.successor.name }} ({{ record.successor.ticker }})</span>
+    {% endif %}
+  {% elif row.ticker %}
+    {% if inst_href %}<a class="private-security-link private-security-name" href="{{ inst_href }}">{{ record.name if record and record.name else row.ticker }}</a>{% else %}<span class="private-security-name">{{ record.name if record and record.name else row.ticker }}</span>{% endif %}
+    <span class="private-security-meta">{% if record and record.name and record.name != row.ticker %}{{ row.ticker }} · {% endif %}Unresolved listing</span>
+  {% else %}
+    <span aria-label="No listed company">—</span>
+  {% endif %}
+{%- endmacro %}

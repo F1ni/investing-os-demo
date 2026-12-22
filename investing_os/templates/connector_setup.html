@@ -1,0 +1,22 @@
+<section class="panel full-panel" aria-labelledby="broker-integration">
+  <div class="section-heading">
+    <h2 id="broker-integration">Broker integration</h2>
+    {% if refresh_job.connector == 'missing' %}
+    <p>This release comes without a Trading 212 connector. You can still manage portfolios and view saved data.</p>
+    {% elif refresh_job.connector == 'incompatible' %}
+    <p>The local connector could not be loaded or does not match the supported interface. Check the connector guide and restart the dashboard.</p>
+    {% else %}
+    <p>The dashboard could not check your local connector. Check the connector guide and restart the dashboard.</p>
+    {% endif %}
+    <p>If your use is permitted by Trading 212, you can ask a coding agent on your computer to build a private, read-only connector. The broker runner supplies credentials locally. A version 1 connector returns a validated snapshot of balances, holdings, and history. The full interface is in <code>docs/LOCAL_CONNECTOR.md</code>.</p>
+    <p><a href="https://docs.trading212.com/api" target="_blank" rel="noreferrer">Trading 212 API documentation</a> ·
+      <a href="https://www.trading212.com/legal-documentation/API-Terms_EN.pdf" target="_blank" rel="noreferrer">Trading 212 API Terms</a></p>
+  </div>
+  <div class="field connector-prompt">
+    <label for="local-connector-prompt">Prompt for your local coding agent</label>
+    <textarea id="local-connector-prompt" rows="8" readonly>{{ connector_prompt }}</textarea>
+    <button type="button" class="secondary" id="copy-connector-prompt">Copy prompt</button>
+    <span class="fine-print" role="status" id="connector-copy-status"></span>
+  </div>
+  <p class="fine-print">Restart Investing OS after installing a connector, then return here to connect your account. Enter credentials only in Account settings.</p>
+</section>

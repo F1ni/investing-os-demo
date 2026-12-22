@@ -1,0 +1,99 @@
+{% macro allocation_table(rows, title, dimension, currency, donut=false, compact=false) -%}
+<div class="table-wrap private-allocation-legend" tabindex="0" role="region" aria-label="{{ title }} values">
+  <table class="private-table private-allocation-table{% if compact %} private-allocation-compact{% endif %}">
+    <thead><tr><th scope="col">{{ 'Holding' if dimension == 'holdings' else ('Exposure' if dimension == 'issuer' else title) }}</th><th scope="col" class="numeric">Value</th><th scope="col" class="numeric">Share</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr {% if donut %}data-allocation-value="{{ row.value }}"
+          data-allocation-weight="{{ row.weight_pct }}"
+          data-allocation-name="{{ row.label }}"
+          {% if row.get('ticker') %}data-allocation-ticker="{{ row.ticker }}"{% endif %}
+          {% if row.get('is_cash') or row.get('key') == 'cash' %}data-allocation-cash="true"{% endif %}
+          {% endif %}>
+        <th scope="row">
+          <span class="private-allocation-label">
+            <span class="private-allocation-text">
+              <span class="private-allocation-name">{{ row.label }}</span>
+              {% if row.get('ticker') and row.ticker != row.label %}
+              <span class="private-allocation-ticker">{{ row.ticker }}</span>
+              {% endif %}
+            </span>
+          </span>
+        </th>
+        <td class="numeric">{{ row.value | money(currency) }}</td>
+        <td class="numeric"><span>{{ row.weight_pct | pct }}</span>
+          {% if not donut and not compact and row.weight_pct is not none %}<meter min="0" max="100" value="{{ row.weight_pct }}" aria-hidden="true"></meter>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% macro allocation_panel(allocation, dimension, title, id, donut=false, summary_rows=none, page_url=none, show_cash_toggle=false, show_footer=true, coverage=none, notice=none) -%}
+{% set full_rows = allocation.get(dimension, []) if dimension in ['holdings', 'investment_cash'] else allocation.dimensions.get(dimension, []) %}
+{% set rows = summary_rows if summary_rows is not none else full_rows %}
+{% set display_total = allocation.total_value if dimension == 'investment_cash' and allocation.total_value is not none else allocation.basis %}
+<section class="panel private-card private-allocation{% if donut %} private-allocation-featured{% endif %}" aria-labelledby="{{ id }}-heading">
+  <div class="private-card-heading">
+    <h2 id="{{ id }}-heading">{{ title }}</h2>
+    <div class="private-card-controls">
+      {% if show_cash_toggle and page_url %}
+      <nav class="private-periods private-cash-toggle" aria-label="Allocation basis">
+        <a href="{{ page_url(cash='yes') }}" {% if allocation.include_cash %}aria-current="true"{% endif %}>Include cash</a>
+        <a href="{{ page_url(cash='no') }}" {% if not allocation.include_cash %}aria-current="true"{% endif %}>Investments only</a>
+      </nav>
+      {% endif %}
+    </div>
+  </div>
+  {% if rows %}
+    {% if notice %}<p class="private-chart-note private-coverage-note">{{ notice }}</p>{% endif %}
+    {% if coverage is not none and coverage < 100 %}
+    <p class="private-chart-note private-coverage-note">Classification coverage is incomplete. This breakdown covers {{ coverage | pct }} of invested value.</p>
+    {% endif %}
+    <div class="{% if donut %}private-donut-layout{% endif %}">
+      {% if donut %}
+      <div class="private-donut-wrap">
+        <div class="private-chart private-donut"
+             data-private-chart="donut"
+             data-currency="{{ allocation.currency }}"
+             data-total="{{ display_total }}"
+             data-basis-label="{{ 'Total portfolio' if allocation.include_cash or dimension == 'investment_cash' else 'Investments only' }}"
+             hidden aria-hidden="true"></div>
+      </div>
+      {% endif %}
+      {{ allocation_table(rows, title, dimension, allocation.currency, donut, summary_rows is not none) }}
+    </div>
+    {% if show_footer %}
+    <p class="private-chart-note">
+      {% if allocation.include_cash or dimension == 'investment_cash' %}
+        Includes cash · Total {{ display_total | money(allocation.currency) }}{% if allocation.investment_value is not none and allocation.cash_value is not none and dimension != 'investment_cash' %} (Investments {{ allocation.investment_value | money(allocation.currency) }}, Cash {{ allocation.cash_value | money(allocation.currency) }}){% endif %}
+      {% else %}
+        Investments only · {{ allocation.basis | money(allocation.currency) }}{% if allocation.cash_value is not none and allocation.cash_value >= 0 %} (excludes {{ allocation.cash_value | money(allocation.currency) }} cash){% endif %}
+      {% endif %}
+      {% if allocation.date %} · {{ allocation.date | timestamp_label }}{% endif %}
+    </p>
+    {% endif %}
+    {% if rows != full_rows %}
+    <details class="private-details">
+      <summary>View full allocation</summary>
+      {{ allocation_table(full_rows, 'Full ' ~ (title | lower), dimension, allocation.currency, compact=true) }}
+    </details>
+    {% endif %}
+    {% if id == 'allocation' and allocation.investment_cash %}
+      <details class="private-details">
+        <summary>Cash and investments</summary>
+        <table class="private-table">
+          <thead><tr><th scope="col">Balance</th><th scope="col" class="numeric">Value</th><th scope="col" class="numeric">Share</th></tr></thead>
+          <tbody>{% for row in allocation.investment_cash %}
+            <tr><th scope="row">{{ row.label }}</th><td class="numeric">{{ row.value | money(allocation.currency) }}</td><td class="numeric">{{ row.weight_pct | pct }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      </details>
+    {% endif %}
+  {% else %}
+    <p class="private-empty">{{ notice or 'No value in this breakdown.' }}</p>
+  {% endif %}
+</section>
+{%- endmacro %}

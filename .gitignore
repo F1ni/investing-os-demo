@@ -9,4 +9,7 @@ __pycache__/
 *.sqlite3-*
 *.db
 *.db-*
+grant-*.json
+market_config.json
 research/
+/investing_os/local_broker_connector.py

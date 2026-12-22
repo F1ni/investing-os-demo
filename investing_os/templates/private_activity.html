@@ -1,0 +1,57 @@
+{% from "private_identity.html" import security_name, security_badge %}
+{% macro activity_table(items, label, show_amount_details=true, compact=false) -%}
+{% if items %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}">
+  <table class="private-table private-activity-table{% if compact %} private-activity-compact{% endif %}">
+    <thead><tr>
+      <th scope="col">Date</th><th scope="col">Type</th><th scope="col">Company</th>{% if not compact %}<th scope="col">Portfolio</th>{% endif %}
+      {% if show_amount_details %}<th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Trade price</th>{% endif %}
+      <th scope="col" class="numeric">Amount</th>{% if show_amount_details %}<th scope="col">Charges</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        {% set occurred = item.occurred_at | timestamp_label %}
+        <th scope="row">
+          {% if compact %}
+            {% set day, delimiter, clock = occurred.partition(', ') %}
+            <time datetime="{{ item.occurred_at }}"><span class="private-activity-date">{{ day }}</span>{% if clock %}<span class="private-activity-time-separator">{{ delimiter }}</span><span class="private-activity-time">{{ clock }}</span>{% endif %}</time>
+          {% else %}{{ occurred }}{% endif %}
+        </th>
+        <td>
+          <span class="private-activity-badge" data-category="{{ item.category }}">{{ item.category | default(item.kind) | replace('_', ' ') | capitalize }}</span>
+          {% if compact %}<span class="private-security-meta">{{ item.account_name | default('—') }}</span>{% endif %}
+        </td>
+        <td>
+          {% if item.ticker %}
+          <div class="security-cell">
+            {{ security_badge(item, small=true) }}
+            <div class="security-text">
+              {% if compact %}<span class="private-security-name">{{ item.identity.name if item.identity else item.ticker }}</span>
+              {% else %}{{ security_name(item) }}{% endif %}
+            </div>
+          </div>
+          {% else %}
+          <span class="private-currency">—</span>
+          {% endif %}
+        </td>
+        {% if not compact %}<td>{{ item.account_name | default('—') }}</td>{% endif %}
+        {% if show_amount_details %}
+          <td class="numeric">{{ item.quantity | default(none) | quantity }}</td>
+          <td class="numeric">{% if item.quote is defined and item.quote is not none %}{{ item.quote | money(item.quote_currency) }}{% else %}—{% endif %}</td>
+        {% endif %}
+        <td class="numeric">{{ item.amount | money(item.currency) }}{% if not compact %} <span class="private-currency">{{ item.currency }}</span>{% endif %}</td>
+        {% if show_amount_details %}<td>
+          {% for charge in item.charge_observations | default([]) %}
+          <span class="private-charge">{{ charge.kind | replace('_', ' ') | capitalize }} {{ charge.amount | money(charge.currency) }}</span>
+          {% else %}—{% endfor %}
+        </td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="private-empty">No eligible activity is available for this selection.</p>
+{% endif %}
+{%- endmacro %}

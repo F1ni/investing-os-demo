@@ -557,13 +557,13 @@ code {
   gap: 14px;
 }
 .settings-form-stack .field { width: 100%; max-width: 520px; }
-.account-number-label {
+.field-label-with-help {
   position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.account-number-help summary {
+.field-help summary {
   display: grid;
   place-items: center;
   width: 26px;
@@ -571,8 +571,8 @@ code {
   list-style: none;
   cursor: pointer;
 }
-.account-number-help summary::-webkit-details-marker { display: none; }
-.account-number-help summary span {
+.field-help summary::-webkit-details-marker { display: none; }
+.field-help summary span {
   display: grid;
   place-items: center;
   width: 18px;
@@ -583,13 +583,13 @@ code {
   font-size: 12px;
   font-weight: 700;
 }
-.account-number-help summary:hover span,
-.account-number-help[open] summary span { background: var(--accent-soft); }
-.account-number-help summary:focus-visible {
+.field-help summary:hover span,
+.field-help[open] summary span { background: var(--accent-soft); }
+.field-help summary:focus-visible {
   outline: 2px solid var(--accent);
   border-radius: var(--radius-sm);
 }
-.account-number-help p {
+.field-help p {
   position: absolute;
   z-index: 2;
   inset: calc(100% + 4px) auto auto 0;
@@ -603,6 +603,26 @@ code {
   box-shadow: var(--shadow-sm);
   font-size: 13px;
 }
+.broker-key-permissions {
+  width: 100%;
+  max-width: 520px;
+  padding: 12px 14px;
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.broker-key-permissions p { margin: 0 0 8px; }
+.broker-key-permissions dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.broker-key-permissions dt { font-weight: 700; }
+.broker-key-permissions dd { margin: 2px 0 0; }
 .checkbox-group {
   display: flex;
   flex-direction: column;
@@ -936,3 +956,16 @@ tbody td small {
     animation-duration: 0.01ms !important;
   }
 }
+
+.connector-prompt { max-width: 720px; margin-bottom: 12px; }
+.connector-prompt textarea {
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.connector-prompt button { align-self: flex-start; }

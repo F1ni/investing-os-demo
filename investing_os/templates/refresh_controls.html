@@ -1,0 +1,27 @@
+{% macro button(job, csrf, action, label, secondary=false) -%}
+<form action="{{ action }}" method="post" class="scope-form refresh-form{% if secondary %} account-refresh{% endif %}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" {% if job.state == 'running' %}disabled{% endif %}>{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% macro account_status(account, job, show_activation=false) -%}
+  {% if not account.connected %}
+  <p>Disconnected. Saved history remains available.</p>
+  {% elif job.connector in ['missing', 'incompatible', 'unavailable'] %}
+  <p>Local connector required. Any saved history remains available.</p>
+  {% elif show_activation and not account.live_enabled %}
+  <p>Activation required.</p>
+  {% elif account.status == 'refreshing' and job.state == 'running' %}
+  <p>Refresh in progress.</p>
+  {% elif account.id in job.active_accounts and job.started_at and (not account.last_attempt_at or account.last_attempt_at < job.started_at) %}
+  <p>Waiting to refresh.</p>
+  {% elif account.status == 'error' %}
+  <p>Latest refresh failed. {{ account.error_code | refresh_error or '' }} Any saved portfolio remains available.</p>
+  {% elif account.status in ['interrupted', 'refreshing'] %}
+  <p>Latest refresh was interrupted. Any saved portfolio remains available.</p>
+  {% elif show_activation and not account.last_success_at %}
+  <p>Waiting for the first refresh.</p>
+  {% endif %}
+  {% if account.last_success_at %}<p>Last successful refresh {{ account.last_success_at | timestamp_label }}.</p>{% endif %}
+{%- endmacro %}

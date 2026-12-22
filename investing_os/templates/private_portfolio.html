@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "refresh_controls.html" import button, account_status %}
+{% from "private_activity.html" import activity_table %}
+{% from "private_allocation.html" import allocation_panel %}
+{% from "private_identity.html" import security_name, security_badge %}
+{% block title %}{{ title }} | Investing OS{% endblock %}
+{% block scripts %}
+  <link rel="stylesheet" href="/static/private-dashboard.css">
+  <script src="/static/vendor/echarts.min.js" defer></script>
+  <script src="/static/private-charts.js" defer></script>
+{% endblock %}
+
+{% block subheader %}
+{% if not error and account_cards and page != 'transactions' %}
+<div class="ribbon-shell">
+  <nav class="ribbon-inner" aria-label="Switch portfolio">
+    {% set all_href = '/' if page == 'overview' else filter_action %}
+    <a class="acct-tab{% if not selected_account %} is-selected{% endif %}" href="{{ all_href }}{% if selected_date %}?as_of={{ selected_date | urlencode }}{% endif %}" {% if not selected_account %}aria-current="page"{% endif %}>
+      <span class="acct-tab-info">
+        <span class="acct-tab-name">All portfolios</span>
+        <span class="acct-tab-val">{% if ribbon_summary and ribbon_summary.total_value is not none %}{{ ribbon_summary.total_value | money(ribbon_summary.currency) }}{% else %}{{ account_cards | length }} accounts{% endif %}</span>
+      </span>
+      {% if ribbon_summary and ribbon_summary.basis_return_pct is not none %}
+      <span class="acct-tab-pct {{ ribbon_summary.basis_return_pct | movement_class }}">{{ ribbon_summary.basis_return_pct | signed_pct }}</span>
+      {% endif %}
+    </a>
+    {% for card in account_cards %}
+    {% set card_href = ('/account/' ~ card.id ~ ('?as_of=' ~ (selected_date | urlencode) if selected_date else '')) if page == 'overview' else (filter_action ~ '?account=' ~ (card.id | urlencode) ~ ('&as_of=' ~ (selected_date | urlencode) if selected_date else '')) %}
+    <a class="acct-tab{% if card.id == selected_account %} is-selected{% endif %}" href="{{ card_href }}" {% if card.id == selected_account %}aria-current="page"{% endif %}>
+      <span class="acct-tab-info">
+        <span class="acct-tab-name">{{ card.display_name }}</span>
+        <span class="acct-tab-val">{% if card.has_snapshot %}{{ card.total_value | money(card.currency) }}{% else %}No snapshot{% endif %}</span>
+      </span>
+      {% if card.has_snapshot and card.basis_return_pct is not none %}
+      <span class="acct-tab-pct {{ card.basis_return_pct | movement_class }}">{{ card.basis_return_pct | signed_pct }}</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </nav>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block body %}
+<div class="private-dashboard">
+  <header class="page-head private-page-head">
+    <div>
+      <h1>{{ title }}</h1>
+      {% if page != 'transactions' or not result or not result.accounts %}
+        {% if selected_account and result and result.accounts %}
+        <p class="page-description">{{ result.accounts[0].display_name }}</p>
+        {% elif accounts %}<p class="page-description">Combined portfolio</p>{% endif %}
+      {% endif %}
+    </div>
+    {% if accounts and (page != 'transactions' or not result or not result.accounts) %}
+    <div class="page-actions">
+      <form class="scope-form private-scope" action="{{ filter_action }}" method="get">
+        <div class="field">
+          <label for="account">Portfolio</label>
+          <select id="account" name="account" class="auto-submit-select">
+            <option value="">Combined portfolio</option>
+            {% for account in accounts %}
+            <option value="{{ account.id }}" {% if account.id == selected_account %}selected{% endif %}>{{ account.display_name }}{% if not account.connected %} (disconnected){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if filters.get('range') %}<input type="hidden" name="range" value="{{ filters.get('range') }}">{% endif %}
+        {% if filters.get('cash') %}<input type="hidden" name="cash" value="{{ filters.get('cash') }}">{% endif %}
+        {% if filters.get('mode') %}<input type="hidden" name="mode" value="{{ filters.get('mode') }}">{% endif %}
+        {% if filters.get('contrib') %}<input type="hidden" name="contrib" value="{{ filters.get('contrib') }}">{% endif %}
+        <button type="submit" class="private-secondary">View</button>
+      </form>
+      {% if page == 'overview' and refresh_job.enabled %}
+        {% if not selected_account and eligible %}
+          {{ button(refresh_job, csrf, '/refresh', 'Refresh all') }}
+        {% elif result and result.accounts and result.accounts[0].connected and result.accounts[0].live_enabled %}
+          {{ button(refresh_job, csrf, '/account/' ~ selected_account ~ '/refresh', 'Refresh') }}
+        {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </header>
+  {% if not error %}{% include "refresh_feedback.html" %}{% endif %}
+
+  {% if error %}
+  <section class="panel empty-state"><h2>Portfolio unavailable</h2><p>{{ error }}</p></section>
+  {% elif not accounts %}
+  <section class="panel empty-state">
+    <h2>No accounts configured</h2>
+    <p>Add a Trading 212 portfolio in Account settings to begin tracking your holdings locally.</p>
+    <a class="text-link" href="/settings">Open Account settings →</a>
+  </section>
+  {% elif not result.accounts %}
+  <section class="panel empty-state">
+    <h2>No accounts enabled for refresh</h2>
+    <p>Choose an individual account from the portfolio selector to see its saved history.</p>
+    <a class="text-link" href="/settings">Open Account settings →</a>
+  </section>
+  {% else %}
+    {% if holdings_unreconciled %}
+    <p class="inline-notice" data-tone="warning" role="status">The broker investment total differs from the sum of individual holdings. Allocation uses the displayed holdings. Verified historical performance may be unavailable.</p>
+    {% endif %}
+    {% if selected_date %}
+      <p class="private-as-of"><span>Saved view as of <strong>{{ selected_date | timestamp_label }}</strong></span> <a href="{{ filter_action }}?account={{ selected_account | urlencode }}">Return to latest</a></p>
+    {% endif %}
+    {% if page == 'overview' %}
+      {% include 'private_overview.html' %}
+    {% elif page == 'holdings' %}
+      {% include 'private_holdings.html' %}
+    {% elif page == 'transactions' %}
+      {% include 'private_transactions.html' %}
+    {% elif page == 'dividends' %}
+      {% include 'private_dividends.html' %}
+    {% elif page == 'performance' %}
+      {% include 'private_performance.html' %}
+    {% elif page == 'risk' %}
+      {% include 'private_risk.html' %}
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

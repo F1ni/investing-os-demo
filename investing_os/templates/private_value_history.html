@@ -1,0 +1,104 @@
+{% set active_range = chart.range if chart else (filters.get('range', 'max')) %}
+{% set active_mode = chart.mode if chart else 'value' %}
+{% set chart_points = chart.points if chart else value_history.points %}
+{% set chart_currency = (chart.currency if chart else none) or value_history.currency %}
+<div class="private-chart-toolbar">
+  {% if not compact_history %}<h2>Portfolio performance chart</h2>{% endif %}
+  <div class="private-chart-controls">
+    <div class="private-card-controls">
+      <nav class="private-periods" aria-label="Chart mode">
+        <a href="{{ page_url(mode='value') }}" {% if active_mode == 'value' %}aria-current="true"{% endif %}>Portfolio value</a>
+        <a href="{{ page_url(mode='performance') }}" {% if active_mode == 'performance' %}aria-current="true"{% endif %}>Return %</a>
+      </nav>
+      {% if active_mode == 'value' and chart and chart.reconciled %}
+      <nav class="private-periods" aria-label="Net contributions overlay">
+        <a href="{{ page_url(contrib=none if chart.show_contributions else 'yes') }}" {% if chart.show_contributions %}aria-current="true"{% endif %}>Net money added</a>
+      </nav>
+      {% endif %}
+    </div>
+    <nav class="private-periods" aria-label="Value history range">
+      {% for code, label in [('1d', '1D'), ('1w', '1W'), ('1m', '1M'), ('3m', '3M'), ('ytd', 'YTD'), ('max', 'MAX')] %}
+      <a href="{{ page_url(range=code) }}" {% if active_range == code %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</div>
+
+{% if chart and chart.start_value is not none %}
+<div class="private-range-summary" aria-label="Selected range summary">
+  <span class="private-range-badge">{{ active_range | upper }}</span>
+  {% if chart.investment_gain is not none %}
+    <span class="private-range-delta {{ chart.investment_gain | movement_class }}">
+      {{ chart.investment_gain | signed_money(chart_currency) }}
+      {% if chart.investment_return_pct is not none %}({{ chart.investment_return_pct | signed_pct }}){% endif %}
+    </span>
+    <span class="private-range-meta">Investment gain excluding deposits · {{ chart.start_value | money(chart_currency) }} → {{ chart.end_value | money(chart_currency) }}{% if chart.net_contributions %} · Net money added {{ chart.net_contributions | signed_money(chart_currency) }}{% endif %}</span>
+  {% elif chart.raw_value_change is not none %}
+    <span class="private-range-delta {{ chart.raw_value_change | movement_class }}">{{ chart.raw_value_change | signed_money(chart_currency) }}</span>
+    <span class="private-range-meta">Observed change (includes deposits/withdrawals) · {{ chart.start_value | money(chart_currency) }} → {{ chart.end_value | money(chart_currency) }}</span>
+  {% else %}
+    <span class="private-range-meta">Observed value {{ chart.end_value | money(chart_currency) }}</span>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if chart_points %}
+  {% if active_mode == 'performance' and (not chart or chart.investment_return_pct is none) %}
+  <p class="private-empty">Cash-flow-adjusted return chart requires reconciled history with at least two valuation points in this range. Switch to Portfolio value to inspect observed points.</p>
+  {% else %}
+  <div class="private-chart private-history-chart"
+       data-private-chart="history"
+       data-currency="{{ chart_currency }}"
+       data-mode="{{ active_mode }}"
+       data-series-style="{{ chart.series_style if chart else 'scatter' }}"
+       data-range="{{ active_range }}"
+       data-show-contributions="{{ 'true' if chart and chart.show_contributions else 'false' }}"
+       data-direction="{{ 'positive' if (chart and (chart.investment_gain if chart.investment_gain is not none else chart.raw_value_change) is not none and (chart.investment_gain if chart.investment_gain is not none else chart.raw_value_change) > 0) else ('negative' if (chart and (chart.investment_gain if chart.investment_gain is not none else chart.raw_value_change) is not none and (chart.investment_gain if chart.investment_gain is not none else chart.raw_value_change) < 0) else 'neutral') }}"
+       hidden aria-hidden="true"></div>
+  {% endif %}
+  {% if chart_points | length == 1 %}
+  <p class="private-chart-note">One saved observation.{% if active_range == '1d' %} Intraday history is unavailable for this session.{% else %} This chart will develop as further snapshots or cached historical prices are collected.{% endif %}</p>
+  {% elif chart and chart.coverage_label %}
+  <p class="private-chart-note">{{ chart.coverage_label }}{% if chart.reconciled and chart.net_contributions %} · TWR uses end-of-day external flow timing{% endif %}.</p>
+  {% elif value_history.value_change is not none %}
+  <p class="private-chart-note">Value change from saved observations {{ value_history.value_change | money(value_history.currency) }}. Includes cash flows.</p>
+  {% endif %}
+  {% if chart and chart.combined %}<p class="private-chart-note">Combined history aligns portfolios on common valuation dates in {{ chart_currency }}.</p>{% endif %}
+  {% if history_limited %}<p class="private-chart-note">This view covers up to the latest 100 saved observations per portfolio.</p>{% endif %}
+  <details class="private-details">
+    <summary>Saved portfolio values</summary>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Saved portfolio values">
+      <table class="private-table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col" class="numeric">Total value</th>{% if chart and chart.reconciled %}<th scope="col" class="numeric">Return %</th><th scope="col" class="numeric">Net money added</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for point in chart_points | reverse %}
+          <tr data-chart-date="{{ point.observed_at or point.date }}"
+              data-chart-value="{{ point.total_value if point.total_value is not none else '' }}"
+              data-chart-return="{{ point.return_pct if point.get('return_pct') is not none else '' }}"
+              data-chart-contributions="{{ point.cumulative_net_contributions if point.get('cumulative_net_contributions') is not none else '' }}"
+              data-chart-origin="{{ point.get('valuation_origin', 'broker_observed') }}">
+            <th scope="row">
+              {% if point.observed_at and selected_account and point.get('valuation_origin', 'broker_observed') == 'broker_observed' %}
+                <a href="{{ page_url(as_of=point.observed_at) }}">{{ point.observed_at | timestamp_label }}</a>
+              {% else %}{{ (point.observed_at or point.date) | timestamp_label }}{% endif %}
+            </th>
+            <td><span class="private-currency">{{ point.get('valuation_origin', 'broker_observed') | replace('_', ' ') | capitalize }}</span></td>
+            <td class="numeric">{{ point.total_value | money(chart_currency) }}</td>
+            {% if chart and chart.reconciled %}
+            <td class="numeric {{ point.get('return_pct') | movement_class }}">{% if point.get('return_pct') is not none %}{{ point.return_pct | signed_pct }}{% else %}—{% endif %}</td>
+            <td class="numeric">{% if point.get('cumulative_net_contributions') is not none %}{{ point.cumulative_net_contributions | money(chart_currency) }}{% else %}—{% endif %}</td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+{% else %}
+  <p class="private-empty">
+    {% if chart and chart.status == 'intraday_unavailable' %}Intraday history is unavailable for 1D. Choose a wider range such as 1W, 1M or MAX.
+    {% elif (chart and chart.status == 'no_matching_observations') or value_history.status == 'no_matching_observations' %}No dates have a saved value for every selected portfolio. Try a wider range or choose one portfolio.
+    {% elif (chart and chart.status == 'mixed_currency') or value_history.status == 'mixed_currency' %}Saved values use incompatible currencies for this range.
+    {% else %}No comparable saved values for this selection.{% endif %}
+  </p>
+{% endif %}

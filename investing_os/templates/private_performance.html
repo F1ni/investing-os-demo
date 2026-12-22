@@ -1,0 +1,138 @@
+{% set m = chart.metrics if chart and chart.metrics and chart.metrics.status == 'ready' else none %}
+{% set recon = chart.reconstruction if chart else none %}
+{% set totals = recon.totals if recon and recon.reconciled else none %}
+{% set ccy = (chart.currency if chart else none) or metrics.currency %}
+
+<section class="panel private-card private-performance" aria-label="Portfolio value history">
+  {% set compact_history = false %}{% include 'private_value_history.html' %}
+  <dl class="private-kpis">
+    <div><dt>Net money added{% if m %} ({{ chart.range | upper }}){% endif %}</dt><dd>{% if m and m.net_contributions is not none %}{{ m.net_contributions | signed_money(ccy) }}{% else %}Unavailable{% endif %}</dd></div>
+    <div><dt>Investment gain excl. deposits</dt><dd class="{% if m %}{{ m.investment_gain | movement_class }}{% endif %}">{% if m and m.investment_gain is not none %}{{ m.investment_gain | signed_money(ccy) }}{% else %}Unavailable{% endif %}</dd></div>
+    <div><dt>Gain from sold investments</dt><dd class="{{ metrics.broker_realised_pnl | movement_class }}">{{ metrics.broker_realised_pnl | signed_money(metrics.currency) }}</dd></div>
+    <div><dt>Gain on current holdings</dt><dd class="{{ metrics.broker_unrealised_pnl | movement_class }}">{{ metrics.broker_unrealised_pnl | signed_money(metrics.currency) }}</dd></div>
+  </dl>
+</section>
+
+{% if m %}
+<section class="panel private-card" aria-labelledby="private-return-heading">
+  <div class="private-card-heading">
+    <h2 id="private-return-heading">Cash-flow-adjusted performance &amp; risk ({{ chart.range | upper }})</h2>
+    <span class="private-count">{{ m.start_date | date_label }} – {{ m.end_date | date_label }} · {{ m.point_count }} valuation points</span>
+  </div>
+  <div class="private-return-grid">
+    <div>
+      <h3>Time-weighted return (TWR) <button type="button" class="info-tip" aria-label="About TWR">i<span class="info-tip-box">Shows how well your investments performed on their own, removing the effect of when you deposited or withdrew cash.</span></button></h3>
+      {% if m.twr_pct.value is not none %}
+        <p class="private-metric-value {{ m.twr_pct.value | movement_class }}">{{ m.twr_pct.value | signed_pct }}</p>
+        <p>Pure investment growth ignoring deposit timing.{% if m.twr_pct.status == 'qualified' %} Uses end-of-day external flow timing.{% endif %}</p>
+      {% else %}
+        <p class="private-metric-value is-neutral">Unavailable</p>
+        <p>Requires valuations around every external cash flow in this range.</p>
+      {% endif %}
+    </div>
+    <div>
+      <h3>Money-weighted return (XIRR) <button type="button" class="info-tip" aria-label="About XIRR">i<span class="info-tip-box">Your personal annualised return, factoring in the exact size and dates of your deposits and withdrawals.</span></button></h3>
+      {% if m.xirr_pct.value is not none %}
+        <p class="private-metric-value {{ m.xirr_pct.value | movement_class }}">{{ m.xirr_pct.value | signed_pct }}</p>
+        {% if m.xirr_pct.short_period %}<span class="short-window-badge">Short window (&lt;1 yr) · annualised</span>{% endif %}
+        <p>Annualised personal return reflecting deposit size and timing.{% if m.xirr_pct.short_period %} Extrapolating short periods to a full year amplifies moves.{% endif %}</p>
+      {% else %}
+        <p class="private-metric-value is-neutral">Unavailable</p>
+        <p>Status: {{ (m.xirr_pct.reason or m.xirr_pct.status) | replace('_', ' ') }}.</p>
+      {% endif %}
+    </div>
+    <div>
+      <h3>Maximum drawdown <button type="button" class="info-tip" aria-label="About maximum drawdown">i<span class="info-tip-box">The biggest peak-to-trough drop your portfolio experienced during this window.</span></button></h3>
+      {% if m.max_drawdown_pct.value is not none %}
+        <p class="private-metric-value is-negative">−{{ m.max_drawdown_pct.value | pct }}</p>
+        <p>Biggest drop from peak ({{ m.max_drawdown_pct.peak_date | date_label }} → {{ m.max_drawdown_pct.trough_date | date_label }}).{% if not m.max_drawdown_pct.dense_coverage %} Sampled dates only.{% endif %}</p>
+      {% else %}
+        <p class="private-metric-value is-neutral">Unavailable</p>
+        <p>Requires a continuous wealth index across the selected range.</p>
+      {% endif %}
+    </div>
+    <div>
+      <h3>Annualised volatility <button type="button" class="info-tip" aria-label="About volatility">i<span class="info-tip-box">Measures how widely your daily returns swing up and down, scaled to a typical trading year (252 trading days).</span></button></h3>
+      {% if m.volatility_annualised_pct.value is not none %}
+        <p class="private-metric-value">{{ m.volatility_annualised_pct.value | pct }}</p>
+        <p>How bumpy returns were across {{ m.volatility_annualised_pct.sample_count }} trading days (yearly scale).</p>
+      {% else %}
+        <p class="private-metric-value is-neutral">Unavailable</p>
+        <p>Requires at least 5 daily cash-flow-adjusted return observations.</p>
+      {% endif %}
+    </div>
+  </div>
+  <dl class="private-kpis">
+    <div><dt>Dividends received</dt><dd class="{{ totals.dividends | movement_class }}">{{ totals.dividends | signed_money(ccy) }}</dd></div>
+    <div><dt>Cash interest</dt><dd class="{{ totals.interest | movement_class }}">{{ totals.interest | signed_money(ccy) }}</dd></div>
+    <div><dt>Fees &amp; charges</dt><dd class="{{ totals.fees | movement_class }}">{{ totals.fees | signed_money(ccy) }}</dd></div>
+    <div>
+      <dt>Currency impact (FX)</dt>
+      <dd class="{% if holding_performance and holding_performance.total_fx_impact is not none %}{{ holding_performance.total_fx_impact | movement_class }}{% endif %}">
+        {% if holding_performance and holding_performance.total_fx_impact is not none %}
+          {{ holding_performance.total_fx_impact | signed_money(ccy) }}
+          <span>{{ holding_performance.fx_covered_count }}/{{ holding_performance.total_positions }} holdings (broker reported)</span>
+        {% else %}Unavailable{% endif %}
+      </dd>
+    </div>
+  </dl>
+  <details class="private-details">
+    <summary>Methodology, benchmark status &amp; coverage</summary>
+    <p><strong>Window origin:</strong> {{ recon.window_origin | replace('_', ' ') | capitalize }}. {% if recon.is_inception_verified %}Verified from zero opening balances against accepted broker snapshots.{% else %}Anchored at the earliest accepted broker snapshot because earlier account history is unverified.{% endif %}</p>
+    <p><strong>Benchmark comparison:</strong> {% if m.benchmark and m.benchmark.status == 'ready' %}{{ m.benchmark.label }}: {{ m.benchmark.return_pct | signed_pct }} (excess {{ m.benchmark.excess_return_pct | signed_pct }}).{% else %}Unavailable — no compatible GBP total-return benchmark is cached for these dates.{% endif %}</p>
+    {% for lim in chart.limitations %}<p>{{ lim }}</p>{% endfor %}
+  </details>
+</section>
+{% else %}
+<section class="panel private-card" aria-labelledby="private-return-heading">
+  <div class="private-card-heading">
+    <h2 id="private-return-heading">Cash-flow-adjusted returns unavailable</h2>
+  </div>
+  <div class="private-return-grid">
+    <div><h3>Time-weighted return</h3><p>Requires reconciled external flows and at least two valuation points in the selected range.</p></div>
+    <div><h3>Money-weighted return</h3><p>Requires a verified history of dated contributions and withdrawals.</p></div>
+    <div><h3>Holding contribution</h3><p>Requires reconciled position and cash-flow history.</p></div>
+    <div><h3>Benchmark comparison</h3><p>Requires a suitable GBP total-return benchmark with matching dates.</p></div>
+  </div>
+  {% if chart and chart.limitations %}
+  <details class="private-details">
+    <summary>Why these metrics are unavailable</summary>
+    {% for lim in chart.limitations %}<p>{{ lim }}</p>{% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{% set perf_rows = holding_performance.rows if holding_performance else positions %}
+{% if perf_rows %}
+<section class="panel private-card" aria-labelledby="private-holding-return-heading">
+  <div class="private-card-heading">
+    <div>
+      <h2 id="private-holding-return-heading">Open positions &amp; contribution</h2>
+      <p class="private-chart-note">Gain on current holdings, return % and currency impact reflect broker-reported figures; dividends sum saved payouts in the selected window.</p>
+    </div>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Open position gains">
+    <table class="private-table private-position-performance">
+      <thead><tr><th scope="col">Holding</th><th scope="col">Portfolio</th><th scope="col" class="numeric">Current value</th><th scope="col" class="numeric">Gain / Loss</th><th scope="col" class="numeric">Return %</th><th scope="col" class="numeric">Currency impact</th><th scope="col" class="numeric">Dividends</th><th scope="col" class="numeric">Contribution</th></tr></thead>
+      <tbody>{% for holding in perf_rows %}
+      <tr>
+        <th scope="row">
+          <div class="security-cell">
+            {{ security_badge(holding, small=true) }}
+            <div class="security-text">{{ security_name(holding, selected_account) }}</div>
+          </div>
+        </th>
+        <td>{{ holding.account_name | default('—') }}</td>
+        <td class="numeric">{{ holding.broker_value | money(holding.broker_value_currency) }}</td>
+        <td class="numeric {{ holding.broker_unrealised_pnl | movement_class }}">{{ holding.broker_unrealised_pnl | default(none) | signed_money(holding.broker_value_currency) }}</td>
+        <td class="numeric {{ holding.basis_return_pct | movement_class }}">{{ holding.basis_return_pct | signed_pct }}</td>
+        <td class="numeric {{ holding.get('fx_impact') | movement_class }}">{% if holding.get('fx_impact') is not none %}{{ holding.fx_impact | signed_money(holding.broker_value_currency) }}{% else %}—{% endif %}</td>
+        <td class="numeric {{ holding.get('window_dividends') | movement_class }}">{% if holding.get('window_dividends') %}{{ holding.window_dividends | signed_money(holding.broker_value_currency) }}{% else %}—{% endif %}</td>
+        <td class="numeric {{ holding.get('contribution_pct') | movement_class }}">{% if holding.get('contribution_pct') is not none %}{{ holding.contribution_pct | signed_pct }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% endif %}

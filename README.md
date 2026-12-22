@@ -1,25 +1,25 @@
-# Investing OS Demo
+# Investing OS
 
-Explore a sample portfolio in your browser. See holdings, transactions, dividends, performance and risk with built-in fictional data. The app runs on your computer and uses no brokerage credentials.
+Track multiple portfolios from a dashboard on your computer. View balances, holdings, transactions, dividends, performance, risk and allocation. The app keeps local snapshots, supports saved research and offers optional public market data.
 
-## Set it up with an AI coding agent
-
-Open Codex or Claude Code **on your computer** and paste the prompt below with the GitHub link.
-
-> Set up this repo on my computer and open the demo in my browser. Follow its README. https://github.com/F1ni/investing-os-demo
-
-The agent needs permission to run local commands and install the app's packages. If it runs in a cloud workspace, use a local session so it can start the app on your computer.
-
-## Start it yourself
+## Start the dashboard
 
 1. Install [Python 3.12 or later](https://www.python.org/downloads/).
-2. On GitHub, choose **Code → Download ZIP** and extract the folder.
-3. **Windows** — double-click **Start Demo.cmd**. **macOS or Linux** — open a terminal in the extracted folder and run `python3 start.py`.
+2. On GitHub, select **Code → Download ZIP** and extract the folder, or clone the repository.
+3. On **Windows**, double-click **Start Tracker.cmd**. On **macOS or Linux**, run `python3 start.py` in the extracted folder.
 
-The first launch downloads the app's packages into a virtual environment. The dashboard opens at [http://127.0.0.1:8765](http://127.0.0.1:8765). Keep the launcher window open while using the demo. Close it or press Ctrl+C to stop.
+The launcher installs packages into a virtual environment and opens [Account settings](http://127.0.0.1:8765/settings). Keep the launcher open while you use the app. If port 8765 is in use, add `--port 8766` to the launcher command. To have your local coding agent do the setup, give it the repository link and ask it to follow this README and open Account settings.
 
-If port 8765 is in use, try `python start.py --port 8766` on Windows or `python3 start.py --port 8766` on macOS or Linux.
+## Try the sample portfolio
 
-## About the demo
+Double-click **Start Demo.cmd** on Windows or run `python3 start.py --demo` on macOS or Linux. Demo data is fictional, uses a separate data store and requires no brokerage credentials.
 
-This release uses synthetic data. It has no live broker connection. It is an independent educational project and is not affiliated with a broker. See [LICENSE](LICENSE) for reuse terms and [the vendored chart library notices](investing_os/static/vendor/README.md) for third-party attribution.
+## Connect your own account
+
+This repository ships without an operational Trading 212 connector. The dashboard can manage portfolio names and display compatible saved snapshots. Live setup and broker refresh become available after a compatible connector is installed.
+
+Open **Account settings → Broker integration** to copy the prompt for a coding agent running on your computer. The agent can independently implement a private, read-only connector where your intended use is permitted. See the [connector interface](docs/LOCAL_CONNECTOR.md) and the [Trading 212 API terms](https://www.trading212.com/legal-documentation/API-Terms_EN.pdf). Confirm which terms and permissions apply to your own use before developing or connecting.
+
+Restart the dashboard, then enter the Account ID and your own read-only key and secret in **Account settings**. Credentials and snapshots remain in local storage outside the checkout. There is no hosted backend or telemetry. The optional market-data settings explain when public-symbol queries may be sent to your chosen provider.
+
+See [LICENSE](LICENSE) and the [chart library notices](investing_os/static/vendor/README.md).

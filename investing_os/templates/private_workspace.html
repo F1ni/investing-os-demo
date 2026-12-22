@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Watchlist' if page == 'watchlist' else 'Analysis reports' }} | Investing OS{% endblock %}
+{% block body %}
+  <header class="page-head"><h1>{{ 'Watchlist' if page == 'watchlist' else 'Analysis reports' }}</h1></header>
+  <section class="panel empty-state">
+    <h2>{{ 'No watchlist available' if page == 'watchlist' else 'No portfolio analysis available' }}</h2>
+    <p>The dashboard has no approved {{ 'watchlist records' if page == 'watchlist' else 'analysis reports' }} to display. Owner records stay in the separate knowledge store.</p>
+  </section>
+{% endblock %}

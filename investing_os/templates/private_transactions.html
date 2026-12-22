@@ -1,0 +1,80 @@
+<section class="panel private-card" aria-labelledby="activity-heading">
+  <div class="private-card-heading">
+    <h2 id="activity-heading">{{ 'Transaction history' if advanced_activity_filters or filters.get('q') or filters.get('type') else 'Recent activity' }}</h2>
+    <a class="private-card-link" href="{{ page_url(details=none if activity_details else 'yes') }}">{{ 'Hide trade details' if activity_details else 'Show trade details' }}</a>
+  </div>
+
+  <form class="private-filters private-transaction-filters" method="get" action="{{ filter_action }}">
+    {% if selected_date %}<input type="hidden" name="as_of" value="{{ selected_date }}">{% endif %}
+    {% if activity_details %}<input type="hidden" name="details" value="yes">{% endif %}
+    <div class="scope-form private-transaction-filter-row">
+      <div class="field">
+        <label for="filter-account">Portfolio</label>
+        <select name="account" id="filter-account">
+          <option value="">All portfolios</option>
+          {% for account in accounts %}
+          <option value="{{ account.id }}" {% if account.id == selected_account %}selected{% endif %}>{{ account.display_name }}{% if not account.connected %} (disconnected){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-type">Type</label>
+        <select name="type" id="filter-type">
+          <option value="">All types</option>
+          {% for category in activity.categories %}
+          <option value="{{ category }}" {% if filters.get('type') == category %}selected{% endif %}>{{ category | replace('_', ' ') | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field private-transaction-search">
+        <label for="filter-q">Search</label>
+        <input name="q" id="filter-q" type="search" value="{{ filters.get('q', '') }}" placeholder="Name or ticker">
+      </div>
+      <button type="submit" class="private-secondary">Apply filters</button>
+    </div>
+    <div class="private-transaction-filter-options">
+      <details class="private-details" {% if advanced_activity_filters %}open{% endif %}>
+        <summary>More filters</summary>
+        <div class="scope-form private-transaction-advanced">
+          <div class="field">
+            <label for="filter-company">Company</label>
+            <select name="company" id="filter-company">
+              <option value="">All companies</option>
+              {% for company in activity.companies %}
+              <option value="{{ company.key }}" {% if filters.get('company') == company.key %}selected{% endif %}>{{ company.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field"><label for="filter-from">From</label><input type="date" id="filter-from" name="from" value="{{ filters.get('from', '') }}"></div>
+          <div class="field"><label for="filter-to">To</label><input type="date" id="filter-to" name="to" value="{{ filters.get('to', '') }}"></div>
+          <div class="field">
+            <label for="filter-sort">Sort by</label>
+            <select name="sort" id="filter-sort">
+              {% for key, label in sorts %}
+              <option value="{{ key }}" {% if filters.get('sort') == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </details>
+      {% if advanced_activity_filters or filters.get('q') or filters.get('type') %}
+      <a class="private-card-link" href="{{ page_url(q=none, type=none, company=none, sort=none, p=none, **{'from': none, 'to': none}) }}">Clear filters</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if activity.total %}
+  <p class="private-chart-note private-activity-count">Showing {{ activity_first }}–{{ activity_last }} of {{ activity.total }} {{ 'transaction' if activity.total == 1 else 'transactions' }}</p>
+  {% endif %}
+  {% if activity_limited %}<p class="private-chart-note">Filters cover up to the latest 1,000 saved transactions per portfolio.</p>{% endif %}
+  {{ activity_table(activity['items'], 'Transactions', show_amount_details=activity_details, compact=not activity_details) }}
+  {% if activity.page_count > 1 %}
+  <nav class="private-pagination" aria-label="Transaction pages">
+    <span>Page {{ activity.page }} of {{ activity.page_count }}</span>
+    <div>
+      {% if activity.page > 1 %}<a href="{{ page_url(p=activity.page - 1) }}" rel="prev">Previous</a>{% endif %}
+      {% if activity.page < activity.page_count %}<a href="{{ page_url(p=activity.page + 1) }}" rel="next">Next</a>{% endif %}
+    </div>
+  </nav>
+  {% endif %}
+</section>

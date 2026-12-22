@@ -1,0 +1,30 @@
+<form class="scope-form private-filters" method="get" action="{{ filter_action }}">
+  {% if selected_account %}<input type="hidden" name="account" value="{{ selected_account }}">{% endif %}
+  {% if selected_date %}<input type="hidden" name="as_of" value="{{ selected_date }}">{% endif %}
+  {% if filter_type == 'holdings' %}
+  <div class="field"><label for="filter-q">Search</label><input name="q" id="filter-q" type="text" value="{{ filters.get('q', '') }}" placeholder="Name or ticker"></div>
+  {% endif %}
+  {% if filter_type == 'holdings' %}
+  <div class="field"><label for="filter-sector">Sector</label><select name="sector" id="filter-sector">
+    <option value="">All sectors</option>
+    {% for sector in sectors %}<option value="{{ sector }}" {% if filters.get('sector') == sector %}selected{% endif %}>{{ sector }}</option>{% endfor %}
+    <option value="Unknown" {% if filters.get('sector') == 'Unknown' %}selected{% endif %}>Unknown</option>
+  </select></div>
+  {% endif %}
+  {% if filter_type == 'dividends' %}
+  <div class="field"><label for="filter-from">From</label><input type="date" id="filter-from" name="from" value="{{ filters.get('from', '') }}"></div>
+  <div class="field"><label for="filter-to">To</label><input type="date" id="filter-to" name="to" value="{{ filters.get('to', '') }}"></div>
+  {% endif %}
+  {% if filter_type != 'dividends' %}
+  <div class="field"><label for="filter-sort">Sort by</label><select name="sort" id="filter-sort">
+    {% set default_sorts = [('value', 'Market value'), ('name', 'Name'), ('gain', 'Unrealised gain')] %}
+    {% for key, label in sorts | default(default_sorts) %}
+    <option value="{{ key }}" {% if filters.get('sort') == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select></div>
+  {% endif %}
+  <button type="submit" class="private-secondary">Apply filters</button>
+  {% if filters.get('q') or filters.get('company') or filters.get('type') or filters.get('from') or filters.get('to') or filters.get('sector') %}
+  <a class="private-card-link" href="{{ filter_action }}?account={{ selected_account | urlencode }}&amp;as_of={{ selected_date | urlencode }}">Clear</a>
+  {% endif %}
+</form>

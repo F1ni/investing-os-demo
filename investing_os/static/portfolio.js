@@ -234,3 +234,18 @@ if (chartHost && window.echarts) {
 
   new ResizeObserver(() => chart.resize()).observe(chartHost);
 }
+
+const connectorPrompt = document.getElementById("local-connector-prompt");
+if (connectorPrompt) {
+  const copyButton = document.getElementById("copy-connector-prompt");
+  const copyStatus = document.getElementById("connector-copy-status");
+  copyButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(connectorPrompt.value);
+      copyStatus.textContent = "Prompt copied.";
+    } catch {
+      connectorPrompt.select();
+      copyStatus.textContent = "Prompt selected. Use your copy shortcut.";
+    }
+  });
+}

@@ -1,0 +1,357 @@
+<!-- Section 1: Unified Story Hero Card (Daylight Clarity) -->
+<section class="panel private-card private-hero-card" aria-labelledby="portfolio-value-heading">
+  <div class="hero-left">
+    <div class="hero-eyebrow" id="portfolio-value-heading">
+      <span>{{ 'Saved portfolio subtotal' if metrics.covered_accounts < metrics.total_accounts and metrics.total_value is not none else 'Total portfolio worth' }}</span>
+      {% if metrics.currency and not selected_account and metrics.total_accounts > 1 %}
+      <span>· {{ metrics.covered_accounts }} portfolios</span>
+      {% elif metrics.observations %}
+      <span>· Saved {{ metrics.observations[0].observed_at | timestamp_label }}</span>
+      {% endif %}
+    </div>
+
+    {% if metrics.total_value is not none %}
+    <p class="private-display-amount">{{ metrics.total_value | money(metrics.currency) }}</p>
+    {% else %}
+    <p class="private-display-amount private-unavailable">Unavailable</p>
+    {% endif %}
+
+    <div class="private-hero-pnl">
+      <div class="hero-pill-row">
+        {% if metrics.broker_unrealised_pnl is not none %}
+        <span class="delta-pill {{ metrics.broker_unrealised_pnl | movement_class }}">
+          {{ metrics.broker_unrealised_pnl | movement_arrow }} {{ metrics.broker_unrealised_pnl | signed_money(metrics.currency) }}
+          {% if metrics.basis_return_pct is not none %}({{ metrics.basis_return_pct | signed_pct }}){% endif %}
+        </span>
+        {% elif metrics.basis_coverage == 'partial' and metrics.partial_broker_unrealised_pnl is not none %}
+        <span class="delta-pill {{ metrics.partial_broker_unrealised_pnl | movement_class }}">
+          {{ metrics.partial_broker_unrealised_pnl | movement_arrow }} {{ metrics.partial_broker_unrealised_pnl | signed_money(metrics.currency) }}
+          {% if metrics.partial_basis_return_pct is not none %}({{ metrics.partial_basis_return_pct | signed_pct }}){% endif %}
+        </span>
+        {% endif %}
+
+        {% if movers and movers.total_daily_pnl_gbp is not none %}
+        <span class="chip-neutral">
+          <span>{% if movers.any_previous_session %}Prev session{% else %}Today{% endif %}</span>
+          <strong class="{{ movers.total_daily_pnl_gbp | movement_class }}">{{ movers.total_daily_pnl_gbp | signed_money('GBP') }}</strong>
+          {% if movers.any_estimate %}<span>(Est.)</span>{% endif %}
+        </span>
+        {% endif %}
+      </div>
+
+      {% if metrics.broker_unrealised_pnl is not none %}
+      <p class="private-freshness">
+        Gain on current holdings
+        <button type="button" class="info-tip" aria-label="About gain on current holdings">i<span class="info-tip-box">Unrealised P&amp;L on open positions — gain or loss on investments you still own. It only locks in if you sell.</span></button>
+      </p>
+      {% elif metrics.basis_coverage == 'partial' and metrics.partial_broker_unrealised_pnl is not none %}
+      <p class="private-freshness">Partial unrealised P&amp;L ({{ metrics.basis_covered_accounts }}/{{ metrics.covered_accounts }} portfolios with cost basis)</p>
+      {% endif %}
+    </div>
+
+    {% if not selected_account and metrics.covered_accounts < metrics.total_accounts %}
+    <p class="private-chart-note">{{ metrics.covered_accounts }} of {{ metrics.total_accounts }} portfolios have saved values. A combined total needs a saved observation for each portfolio in a common currency.</p>
+    {% elif metrics.status == 'mixed_currency' %}
+    <p class="private-chart-note">Saved portfolios use different account currencies. Individual values appear below.</p>
+    {% endif %}
+
+    <!-- Deterministic 3-part broker return summary -->
+    <div class="decomp-box">
+      <div class="decomp-title">
+        <span>Where your returns come from</span>
+        <button type="button" class="info-tip" aria-label="About return components">i<span class="info-tip-box">Broker-reported figures in your account currency. Currency impact shows how USD/GBP exchange-rate moves affected overseas holdings.</span></button>
+      </div>
+      <div class="decomp-grid">
+        <div>
+          <div class="decomp-item-lbl">Current holdings</div>
+          {% set open_pnl = metrics.broker_unrealised_pnl if metrics.broker_unrealised_pnl is not none else metrics.partial_broker_unrealised_pnl %}
+          <div class="decomp-item-val {{ open_pnl | movement_class }}">{{ open_pnl | signed_money(metrics.currency) }}</div>
+        </div>
+        <div>
+          <div class="decomp-item-lbl">Sold investments</div>
+          <div class="decomp-item-val {{ metrics.broker_realised_pnl | movement_class }}">{{ metrics.broker_realised_pnl | signed_money(metrics.currency) }}</div>
+        </div>
+        <div>
+          <div class="decomp-item-lbl">Currency impact</div>
+          <div class="decomp-item-val {{ metrics.broker_fx_impact | movement_class }}">{{ metrics.broker_fx_impact | signed_money(metrics.currency) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-foot">
+      <span>Cost of holdings: <strong>{{ (metrics.broker_cost if metrics.broker_cost is not none else metrics.partial_broker_cost) | money(metrics.currency) }}</strong>{% if metrics.basis_coverage == 'partial' %} (partial){% endif %}</span>
+      <span>Investments: <strong>{{ metrics.investment_value | money(metrics.currency) }}</strong></span>
+      <span>Cash ready to invest: <strong>{{ metrics.available_cash | money(metrics.currency) }}</strong></span>
+    </div>
+
+    <details class="private-details">
+      <summary>About these figures</summary>
+      <p>Broker figures are shown in the account currency. Return on current holdings divides open-position unrealised profit by compatible cost basis and is distinct from lifetime or cash-flow-adjusted portfolio performance, realised gains, dividends and fees. Combined balances may reflect different observation times.</p>
+    </details>
+  </div>
+
+  <div class="hero-right">
+    {% set compact_history = true %}{% include 'private_value_history.html' %}
+  </div>
+</section>
+
+<!-- Section 2: 50/50 Visual Middle Row (Allocation + Tabbed Highlights/Activity) -->
+<div class="private-overview-grid">
+  {{ allocation_panel(allocation, 'holdings', 'How your money is invested', 'allocation', donut=true, summary_rows=holding_allocation_rows, page_url=page_url, show_cash_toggle=true, notice=allocation_notice) }}
+
+  <section class="panel private-card" aria-labelledby="highlights-heading">
+    <div class="private-card-heading">
+      <h2 id="highlights-heading" data-tab-heading>{{ 'Previous session movers' if movers and movers.any_previous_session else "Today's movers" }}</h2>
+      <div class="private-periods" role="tablist" data-tab-group="overview-highlights" aria-label="Highlights view">
+        <button type="button" role="tab" aria-selected="true" class="is-active" data-tab-target="movers" data-tab-title="{{ 'Previous session movers' if movers and movers.any_previous_session else "Today's movers" }}">Today's movers</button>
+        <button type="button" role="tab" aria-selected="false" data-tab-target="activity" data-tab-title="Recent activity">Recent activity</button>
+      </div>
+    </div>
+
+    <!-- Tab 1: Today's Movers -->
+    <div class="tab-panel" data-tab-panel="movers" data-tab-owner="overview-highlights">
+      {% if positions %}
+      <div class="mover-sort-strip">
+        {% if movers and movers.status == 'ready' %}
+          <span class="private-count">
+            {{ movers.covered_count }}/{{ movers.total_count }} covered{% if movers.any_delayed %} · Delayed{% endif %}{% if movers.any_estimate %} · Est.{% endif %}
+          </span>
+        {% endif %}
+        <nav class="private-periods" aria-label="Sort movers">
+          {% for code, label in mover_sorts %}
+          <a href="{{ page_url(msort=none if code == 'movers' else code) }}" {% if movers and movers.active_sort == code %}aria-current="true"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      {% if movers and movers.active_sort != 'movers' %}
+      <ul class="highlights-list">
+        {% for item in movers.ranked_rows[:6] %}
+        {% set d = item.daily %}
+        <li class="mover-item">
+          <div class="mover-left">
+            {{ security_badge(item, small=true) }}
+            <div class="security-text">
+              {{ security_name(item, selected_account) }}
+              <span class="private-security-meta">{{ item.broker_value | money(item.broker_value_currency) }}{% if item.account_count and item.account_count > 1 %} · {{ item.account_count }} portfolios{% endif %}</span>
+            </div>
+          </div>
+          <div class="mover-right">
+            <div>
+              {% if d and d.daily_change_pct is not none %}
+              <span class="mover-pct {{ d.daily_change_pct | movement_class }}">{{ d.daily_change_pct | signed_pct }}</span>
+              {% endif %}
+              <span class="private-security-meta {{ item.broker_unrealised_pnl | movement_class }}">{{ item.broker_unrealised_pnl | signed_money(item.broker_value_currency) }}</span>
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif movers and movers.status == 'ready' %}
+      {% set combined_movers = (movers.decliners[:2] + movers.gainers[:4]) if movers.decliners else movers.gainers[:5] %}
+      <ul class="highlights-list">
+        {% for item in combined_movers[:5] %}
+        {% set d = item.daily %}
+        <li class="mover-item">
+          <div class="mover-left">
+            {{ security_badge(item, small=true) }}
+            <div class="security-text">
+              {{ security_name(item, selected_account) }}
+              <span class="private-security-meta">{{ (d.latest_price if d.latest_price is not none else item.quote) | money(item.quote_currency) }} ({{ d.daily_change_native | signed_money(item.quote_currency) }})</span>
+            </div>
+          </div>
+          <div class="mover-right">
+            {% if d.sparkline_points %}
+            <svg class="private-sparkline {{ d.daily_change_pct | movement_class }}" viewBox="0 0 72 22" width="64" height="20" aria-hidden="true">
+              <polyline fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="{{ d.sparkline_points }}"/>
+            </svg>
+            {% endif %}
+            <div>
+              <span class="mover-pct {{ d.daily_change_pct | movement_class }}">{{ d.daily_change_pct | signed_pct }}</span>
+              {% if d.daily_pnl_gbp is not none %}
+              <span class="private-security-meta">{{ d.daily_pnl_gbp | signed_money('GBP') }}{% if d.is_estimate %} Est.{% endif %}</span>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="private-empty">Daily share movements need cached previous-session closing prices. Broker snapshots provide current prices only.</p>
+      {% endif %}
+      {% else %}
+      <p class="private-empty">No holdings recorded in this observation.</p>
+      {% endif %}
+    </div>
+
+    <!-- Tab 2: Recent Activity & Dividends -->
+    <div class="tab-panel" data-tab-panel="activity" data-tab-owner="overview-highlights" hidden>
+      {% if activity['items'] %}
+      <ul class="highlights-list">
+        {% for item in activity['items'][:5] %}
+        <li class="mover-item">
+          <div class="mover-left">
+            <span class="private-activity-badge" data-category="{{ item.category }}">{{ item.category | default(item.kind) | replace('_', ' ') | capitalize }}</span>
+            <div class="security-text">
+              {% if item.ticker %}{{ security_name(item, selected_account) }}{% else %}<span class="private-security-name">{{ item.category | default(item.kind) | replace('_', ' ') | capitalize }}</span>{% endif %}
+              <span class="private-security-meta">{{ item.occurred_at | timestamp_label }}</span>
+            </div>
+          </div>
+          <span class="private-account-value">{{ item.amount | money(item.currency) }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="private-empty">No saved transactions yet.</p>
+      {% endif %}
+      <div class="private-subsection">
+        <div class="private-card-heading">
+          <h3>Recent dividends</h3>
+          <a class="private-card-link" href="/transactions?account={{ selected_account | urlencode }}&amp;as_of={{ selected_date | urlencode }}">All transactions →</a>
+        </div>
+        {% if dividends %}
+        <ul class="highlights-list">
+          {% for item in recent_dividends | default(dividends[0].transactions[:3]) %}
+          <li class="mover-item">
+            <div class="mover-left">
+              <div class="security-text">
+                {{ security_name(item, selected_account) }}
+                <span class="private-security-meta">{{ item.occurred_at | timestamp_label }}</span>
+              </div>
+            </div>
+            <span class="private-account-value is-positive">{{ item.amount | signed_money(item.currency) }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="private-empty">No dividends saved yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Section 3: Your Investments (Scannable Direction B Table) -->
+<section class="panel private-card" aria-labelledby="private-largest-heading">
+  <div class="private-card-heading">
+    <div>
+      <h2 id="private-largest-heading">{{ 'Holdings by currency' if mixed_position_currency else 'Your investments' }}</h2>
+      {% if mixed_position_currency %}<p class="private-chart-note">Market values are ranked within each account currency.</p>{% endif %}
+    </div>
+    <a class="private-card-link" href="/holdings?account={{ selected_account | urlencode }}&amp;as_of={{ selected_date | urlencode }}">All holdings ({{ positions | length }}) →</a>
+  </div>
+  {% if positions %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Largest holdings">
+    <table class="private-table">
+      <thead>
+        <tr>
+          <th scope="col">Company / Fund</th>
+          <th scope="col" class="numeric hide-sm">Share of portfolio</th>
+          <th scope="col" class="numeric hide-sm">Cost of holding</th>
+          <th scope="col" class="numeric">Current value</th>
+          <th scope="col" class="numeric">Gain / Loss</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for holding in positions[:6] %}
+        {% set weight_num = holding.weight_pct | float if holding.weight_pct is not none else 0 %}
+        {% set bar_w = [100, (weight_num * 2.2) | round(1)] | min %}
+        <tr>
+          <th scope="row">
+            <div class="security-cell">
+              {{ security_badge(holding) }}
+              <div class="security-text">
+                <div>
+                  {{ security_name(holding, selected_account) }}
+                </div>
+                <span class="private-security-meta">{{ holding.quantity | quantity }} shares{% if holding.account_count and holding.account_count > 1 %} · {{ holding.account_count }} portfolios{% elif holding.account_name %} · {{ holding.account_name }}{% endif %}</span>
+              </div>
+            </div>
+          </th>
+          <td class="numeric hide-sm">
+            {% if holding.weight_pct is not none %}
+            <span class="share-bar-wrap">
+              <svg class="share-bar-svg" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                <rect class="share-bar-track" x="0" y="0" width="100" height="6" rx="3"/>
+                <rect class="share-bar-fill" data-tone="{{ holding | badge_tone }}" x="0" y="0" width="{{ bar_w }}" height="6" rx="3"/>
+              </svg>
+              <span>{{ holding.weight_pct | pct }}</span>
+            </span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="numeric hide-sm">
+            <span class="stack-main">{{ holding.broker_cost | default(none) | money(holding.broker_value_currency) }}</span>
+            {% if holding.average_price_paid is not none %}<span class="stack-sub">Avg {{ holding.average_price_paid | money(holding.quote_currency) }}</span>{% endif %}
+          </td>
+          <td class="numeric">
+            <span class="stack-main">{{ holding.broker_value | money(holding.broker_value_currency) }}</span>
+            <span class="stack-sub">{{ holding.quote | default(none) | money(holding.quote_currency) }}{% if holding.daily and holding.daily.daily_change_pct is not none %} · <span class="{{ holding.daily.daily_change_pct | movement_class }}">{{ holding.daily.daily_change_pct | signed_pct }}</span>{% endif %}</span>
+          </td>
+          <td class="numeric">
+            {% if holding.broker_unrealised_pnl is not none %}
+            <span class="delta-pill {{ holding.broker_unrealised_pnl | movement_class }}">
+              {{ holding.broker_unrealised_pnl | movement_arrow }} {{ holding.broker_unrealised_pnl | signed_money(holding.broker_value_currency) }}{% if holding.basis_return_pct is not none %} ({{ holding.basis_return_pct | signed_pct }}){% endif %}
+            </span>
+            {% else %}<span class="is-neutral">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="private-empty">No holdings were recorded in this observation.</p>
+  {% endif %}
+</section>
+
+<!-- Section 4: Individual Portfolio Summaries (3-column equal strip) -->
+{% if account_cards %}
+<section class="panel private-card private-portfolios-section" aria-labelledby="portfolio-account-heading">
+  <div class="private-card-heading">
+    <h2 id="portfolio-account-heading">Your portfolios</h2>
+    <div class="private-card-controls">
+      {% if selected_account %}
+      <a class="private-card-link" href="/">View combined portfolio</a>
+      {% endif %}
+      <a class="private-card-link" href="/settings">Manage portfolios →</a>
+    </div>
+  </div>
+  <div class="private-account-cards">
+    {% for card in account_cards %}
+    <article class="private-account-card{% if card.id == selected_account %} is-selected{% endif %}">
+      <a class="private-account-card-link" href="/account/{{ card.id }}{% if selected_date %}?as_of={{ selected_date | urlencode }}{% endif %}" {% if card.id == selected_account %}aria-current="page"{% endif %}>
+        <div class="private-account-card-top">
+          <h3>{{ card.display_name }}</h3>
+          <span class="private-account-card-meta">
+            {% if card.has_snapshot %}{{ card.holdings_count }} {{ 'holding' if card.holdings_count == 1 else 'holdings' }}{% else %}No snapshot{% endif %}
+          </span>
+        </div>
+        {% if card.has_snapshot %}
+        <p class="private-account-card-value">{{ card.total_value | money(card.currency) }}</p>
+        <p class="private-account-card-pnl">
+          {% if card.broker_unrealised_pnl is not none %}
+          <span class="{{ card.broker_unrealised_pnl | movement_class }}">
+            {{ card.broker_unrealised_pnl | movement_arrow }} {{ card.broker_unrealised_pnl | signed_money(card.currency) }}
+            {% if card.basis_return_pct is not none %} ({{ card.basis_return_pct | signed_pct }}){% endif %}
+          </span>
+          {% else %}
+          <span class="is-neutral">Gain/loss unavailable</span>
+          {% endif %}
+        </p>
+        <p class="private-account-card-foot">Cash {{ card.available_cash | money(card.currency) }}</p>
+        {% else %}
+        <p class="private-account-card-value private-unavailable">Unavailable</p>
+        <p class="private-account-card-foot">No accepted broker observation yet.</p>
+        {% endif %}
+      </a>
+      <div class="private-account-card-status">
+        <div>{{ account_status(card, refresh_job, show_activation=true) }}</div>
+        {% if not selected_account and card.connected and card.live_enabled and refresh_job.enabled %}
+          {{ button(refresh_job, csrf, '/account/' ~ card.id ~ '/refresh', 'Refresh', secondary=true) }}
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

@@ -23,16 +23,40 @@
 
       <nav class="main-nav" id="primary-nav" aria-label="Main navigation">
         {% set portfolio_query = '?account=' ~ (selected_account | default('') | urlencode) ~ '&as_of=' ~ (selected_date | default('') | urlencode) if selected_account or selected_date else '' %}
+        {% if fixture_mode %}
         <a href="/" {% if active_page == 'overview' and not section %}aria-current="page"{% elif active_page in ['overview', 'watchlist', 'analysis'] %}aria-current="location"{% endif %}>Portfolio</a>
         <a href="/performance" {% if active_page == 'performance' %}aria-current="page"{% endif %}>Performance</a>
         <a href="/risk" {% if active_page == 'risk' %}aria-current="page"{% endif %}>Risk</a>
         <a href="/dividends" {% if active_page == 'dividends' %}aria-current="page"{% endif %}>Dividends</a>
         <span class="nav-divider" aria-hidden="true"></span>
         <a href="/research" {% if active_page == 'research' %}aria-current="page"{% endif %}>Research</a>
+        {% else %}
+        <a href="/{{ portfolio_query }}" {% if active_page == 'overview' and not section %}aria-current="page"{% endif %}>Overview</a>
+        <a href="/holdings{{ portfolio_query }}" {% if section == 'holdings' %}aria-current="page"{% endif %}>Holdings</a>
+        <a href="/performance{{ portfolio_query }}" {% if active_page == 'performance' %}aria-current="page"{% endif %}>Performance</a>
+        <a href="/risk{{ portfolio_query }}" {% if active_page == 'risk' %}aria-current="page"{% endif %}>Allocation</a>
+        <a href="/dividends{{ portfolio_query }}" {% if active_page == 'dividends' %}aria-current="page"{% endif %}>Dividends</a>
+        <a href="/transactions{{ portfolio_query }}" {% if section == 'transactions' %}aria-current="page"{% endif %}>Transactions</a>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <a href="/research" class="nav-research" {% if active_page == 'research' %}aria-current="page"{% endif %}>Research</a>
+        <a href="/settings" {% if active_page == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+        {% endif %}
       </nav>
 
       <div class="header-utils">
+        {% if fixture_mode %}
         <span class="status-pill status-pill-info" title="Fictional portfolio data"><span class="status-dot" aria-hidden="true"></span>Demo mode</span>
+        {% elif refresh_job is defined and refresh_job %}
+          {% if refresh_job.state == 'running' %}
+          <span class="status-pill status-pill-info" title="Sync in progress"><span class="status-dot" aria-hidden="true"></span>Syncing…</span>
+          {% elif refresh_job.network_enabled and refresh_job.connector in ['missing', 'incompatible', 'unavailable'] %}
+          <span class="status-pill status-pill-warn"><span class="status-dot" aria-hidden="true"></span>Connector required</span>
+          {% elif not refresh_job.enabled %}
+          <span class="status-pill status-pill-warn" title="Offline mode — broker refresh disabled"><span class="status-dot" aria-hidden="true"></span>Offline</span>
+          {% else %}
+          <span class="status-pill status-pill-ok" title="Local workspace ready"><span class="status-dot" aria-hidden="true"></span>Local</span>
+          {% endif %}
+        {% endif %}
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" aria-pressed="false">☾ Dark</button>
         <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">Menu</button>
       </div>
@@ -42,12 +66,17 @@
   {% block subheader %}{% endblock %}
 
   <main class="shell" id="main-content" tabindex="-1">
-    {% if active_page in ['overview', 'watchlist', 'analysis'] %}
+    {% if fixture_mode and active_page in ['overview', 'watchlist', 'analysis'] %}
     <nav class="workspace-links" aria-label="Portfolio workspace">
       <a href="/holdings{{ portfolio_query }}" {% if section == 'holdings' %}aria-current="page"{% endif %}>Holdings</a>
       <a href="/transactions{{ portfolio_query }}" {% if section == 'transactions' %}aria-current="page"{% endif %}>Transactions</a>
       <a href="/watchlist" {% if active_page == 'watchlist' %}aria-current="page"{% endif %}>Watchlist</a>
       <a href="/analysis{{ portfolio_query }}" {% if active_page == 'analysis' %}aria-current="page"{% endif %}>Analysis reports</a>
+    </nav>
+    {% elif active_page in ['watchlist', 'analysis'] %}
+    <nav class="workspace-links" aria-label="Research workspace">
+      <a href="/watchlist" {% if active_page == 'watchlist' %}aria-current="page"{% endif %}>Watchlist</a>
+      <a href="/analysis" {% if active_page == 'analysis' %}aria-current="page"{% endif %}>Analysis reports</a>
     </nav>
     {% endif %}
     {% block body %}{% endblock %}

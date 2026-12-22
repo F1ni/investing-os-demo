@@ -1,5 +1,6 @@
-"""Serve the local synthetic portfolio dashboard."""
+"""Serve the local dashboard and its separate fixture test app."""
 
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -167,15 +168,16 @@ def allocation_rows(summary):
 class DashboardHeaders:
     """Apply local dashboard policy and preserve stricter report policies."""
 
-    def __init__(self, app):
+    def __init__(self, app, *, allow_local_fetch=False):
         self.app = app
+        self.csp = f"{CSP}; connect-src 'self'" if allow_local_fetch else CSP
 
     async def __call__(self, scope, receive, send):
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers["Cache-Control"] = "no-store"
-                headers.setdefault("Content-Security-Policy", CSP)
+                headers.setdefault("Content-Security-Policy", self.csp)
                 headers.setdefault("Referrer-Policy", "no-referrer")
                 headers.setdefault("X-Content-Type-Options", "nosniff")
                 headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
@@ -184,11 +186,12 @@ class DashboardHeaders:
         await self.app(scope, receive, send_with_headers)
 
 
-def dashboard_shell():
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+def dashboard_shell(fixture_mode, *, lifespan=None):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False, lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
     templates = Jinja2Templates(directory=ROOT / "templates")
+    templates.env.globals["fixture_mode"] = fixture_mode
     templates.env.filters.update(
         money=format_money,
         signed_money=format_signed_money,
@@ -212,9 +215,9 @@ def dashboard_shell():
 
 
 def create_app(path, *, research_root=RESEARCH_ROOT):
-    """Create the loopback dashboard for synthetic portfolios."""
+    """Create the fixture app used by dashboard regression tests."""
     path = Path(path).resolve()
-    app, templates = dashboard_shell()
+    app, templates = dashboard_shell(fixture_mode=True)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"], www_redirect=False)
     app.add_middleware(DashboardHeaders)
 
@@ -279,4 +282,25 @@ def create_app(path, *, research_root=RESEARCH_ROOT):
     register_research_routes(app, templates, research_root)
     register_analytics_routes(app, templates, path)
     register_workspace_routes(app, templates, path)
+    return app
+
+
+def create_private_app(path, *, research_root=RESEARCH_ROOT, refresh=None):
+    """Create the normal localhost dashboard without an outbound transport."""
+    from .live_store import LiveStore
+    from .live_web import LocalDashboardOnly, register_private_routes
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        try:
+            yield
+        finally:
+            if refresh is not None:
+                await refresh.close()
+
+    app, templates = dashboard_shell(fixture_mode=False, lifespan=lifespan)
+    app.add_middleware(LocalDashboardOnly)
+    app.add_middleware(DashboardHeaders, allow_local_fetch=True)
+    register_research_routes(app, templates, research_root)
+    register_private_routes(app, templates, LiveStore(path), refresh=refresh, research_root=research_root)
     return app

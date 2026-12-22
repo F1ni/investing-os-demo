@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% from "refresh_controls.html" import button, account_status %}
+{% macro trading212_form(csrf, account=none) %}
+  {% set prefix = account.id if account else 'new-account' %}
+  <form action="/settings/trading212{% if account %}/{{ account.id }}{% endif %}" method="post"
+        class="scope-form account-form settings-form-stack" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if not account %}
+    <div class="field">
+      <label for="{{ prefix }}-name">Portfolio name</label>
+      <input id="{{ prefix }}-name" name="display_name" type="text" maxlength="80" placeholder="e.g. Stocks &amp; Shares ISA" required>
+    </div>
+    {% endif %}
+    <div class="field">
+      <div class="field-label-with-help">
+        <label for="{{ prefix }}-number">Trading 212 account number</label>
+        <details class="field-help">
+          <summary aria-label="Where to find your Trading 212 account number"><span aria-hidden="true">i</span></summary>
+          <p>In Trading 212, open <strong>My account → Account details</strong>. Copy the <strong>Account ID</strong> for the account you want to track. Use the API key and secret for that same account.</p>
+        </details>
+      </div>
+      <input id="{{ prefix }}-number" name="broker_number" type="text" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required>
+    </div>
+    <div class="broker-key-permissions" id="{{ prefix }}-permissions">
+      <p><strong>Choose read-only permissions in Trading 212</strong></p>
+      <dl>
+        <div>
+          <dt>Enable only</dt>
+          <dd>Read access for account data, portfolio, and history for orders, dividends and transactions.</dd>
+        </div>
+        <div>
+          <dt>Leave off</dt>
+          <dd>Execute orders, Orders (write), Pies (write), and any other write permissions.</dd>
+        </div>
+      </dl>
+    </div>
+    <div class="field">
+      <div class="field-label-with-help">
+        <label for="{{ prefix }}-key">Read-only API key</label>
+        <details class="field-help">
+          <summary aria-label="How to create a Trading 212 API key"><span aria-hidden="true">i</span></summary>
+          <p>In Trading 212, open <strong>Settings → API (Beta) → Generate API key</strong>. Use the read-only permissions above, then copy the API key and secret into this form. Trading 212 shows the secret only once.</p>
+        </details>
+      </div>
+      <input id="{{ prefix }}-key" name="api_key" type="password" autocomplete="new-password" maxlength="2048" aria-describedby="{{ prefix }}-permissions" required>
+    </div>
+    <div class="field">
+      <label for="{{ prefix }}-secret">Read-only API secret</label>
+      <input id="{{ prefix }}-secret" name="api_secret" type="password" autocomplete="new-password" maxlength="2048" required>
+    </div>
+    <label class="checkbox-field">
+      <input type="checkbox" name="consent" value="yes" required>
+      <span>I own this account, have the required Trading 212 permission, and authorise read-only startup and manual refresh. This key pair has only account, portfolio and history read permissions.</span>
+    </label>
+    <button type="submit">Connect portfolio</button>
+  </form>
+{% endmacro %}
+{% block title %}Account settings | Investing OS{% endblock %}
+{% block body %}
+  <header class="page-head">
+    <div>
+      <h1>Account settings</h1>
+      <p class="page-description">Manage your local portfolios, read-only sync, and optional public market data.</p>
+    </div>
+    {% if eligible and refresh_job.enabled %}{{ button(refresh_job, csrf, '/settings/refresh', 'Refresh all') }}{% endif %}
+  </header>
+  {% include "refresh_feedback.html" %}
+  {% if error %}<p class="inline-notice" data-tone="error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if connector_prompt %}{% include "connector_setup.html" %}{% endif %}
+
+  <section class="panel full-panel" aria-labelledby="add-account">
+    <div class="section-heading">
+      <h2 id="add-account">Add a portfolio</h2>
+      {% if refresh_job.enabled %}
+      <p>Use a read-only key pair for the account you want to track. The first refresh checks the account number before importing holdings or history.</p>
+      {% elif connector_prompt %}
+      <p>Save a portfolio name now and connect it after installing a local connector.</p>
+      {% else %}
+      <p>Save a portfolio name for later. Open the dashboard with refresh enabled to connect to Trading 212.</p>
+      {% endif %}
+    </div>
+    {% if refresh_job.enabled %}
+    {{ trading212_form(csrf) }}
+    {% else %}
+    <form action="/settings/accounts" method="post" class="scope-form account-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field">
+        <label for="new-account-name">Display name</label>
+        <input id="new-account-name" name="display_name" type="text" maxlength="80" placeholder="e.g. Stocks &amp; Shares ISA" required>
+      </div>
+      <button type="submit">Add portfolio</button>
+    </form>
+    {% endif %}
+  </section>
+
+  {% if accounts %}
+  <section class="full-panel" aria-labelledby="configured-portfolios">
+    <div class="section-heading">
+      <h2 id="configured-portfolios">Configured portfolios</h2>
+      <p>Rename portfolios, trigger a manual refresh when online, or disconnect while preserving saved history.</p>
+    </div>
+    <div class="account-settings-grid">
+      {% for account in accounts %}
+      <article class="panel account-settings" aria-labelledby="label-{{ account.id }}">
+        <div class="section-heading">
+          <h3 id="label-{{ account.id }}"><a href="/account/{{ account.id }}">{{ account.display_name }}</a></h3>
+          {{ account_status(account, refresh_job, show_activation=true) }}
+          {% if account.last_attempt_at %}<p>Last attempt {{ account.last_attempt_at | timestamp_label }}.</p>{% endif %}
+        </div>
+        {% if refresh_job.enabled and (not account.live_enabled or not account.last_success_at) %}
+        <details class="method-details">
+          <summary>{% if account.live_enabled %}Update setup credentials{% else %}Connect to Trading 212{% endif %}</summary>
+          {{ trading212_form(csrf, account) }}
+        </details>
+        {% endif %}
+        <form action="/settings/accounts/{{ account.id }}" method="post" class="scope-form account-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="field">
+            <label for="name-{{ account.id }}">Display name</label>
+            <input id="name-{{ account.id }}" name="display_name" type="text" value="{{ account.display_name }}" maxlength="80" required>
+          </div>
+          <button type="submit" class="secondary">Save name</button>
+        </form>
+        <div class="account-settings-actions">
+          {% if account.connected and account.live_enabled and refresh_job.enabled %}
+          {{ button(refresh_job, csrf, '/settings/accounts/' ~ account.id ~ '/refresh', 'Refresh', secondary=true) }}
+          {% endif %}
+          {% if account.connected %}
+          <form action="/settings/accounts/{{ account.id }}/disconnect" method="post" class="scope-form account-form">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="secondary btn-danger-outline">Disconnect</button>
+            <p class="fine-print filter-hint">Stops refreshes and preserves saved history.</p>
+          </form>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel full-panel">
+    <div class="section-heading">
+      <h2>Broker maintenance</h2>
+      <p>The broker runner stores credentials in the private runtime or your configured external credential file.</p>
+    </div>
+    <details class="method-details">
+      <summary>Terminal commands</summary>
+      <p>Run the matching command from the repository checkout. The terminal lists portfolios by name.</p>
+      <ul>
+        {% if not connector_prompt %}
+        <li><code>python -m investing_os.broker_cli setup</code> is an alternative way to enter credentials and connect a portfolio.</li>
+        <li><code>python -m investing_os.broker_cli test</code> verifies the saved account and reads an updated portfolio.</li>
+        <li><code>python -m investing_os.broker_cli rotate</code> replaces the saved key pair and verifies it.</li>
+        <li><code>python -m investing_os.broker_cli reconnect</code> restores an existing account with its saved history.</li>
+        {% endif %}
+        <li><code>python -m investing_os.broker_cli delete</code> permanently removes the selected portfolio's local settings, saved values, activity and credential entries after typed confirmation. Existing backups and Trading 212 credentials are preserved.</li>
+      </ul>
+      <p>For a custom runtime or credential location, pass the same <code>--data-dir</code> or <code>--credentials</code> option before the terminal subcommand.</p>
+    </details>
+  </section>
+
+  {% if market_config %}
+  <section class="panel full-panel" aria-labelledby="market-data-settings">
+    <div class="section-heading">
+      <h2 id="market-data-settings">Market data &amp; local cache</h2>
+      <p>Fetch optional public market data independently of broker refreshes. Offline launch (<code>--no-refresh</code>) disables all network contact. Account balances, quantities, cost basis and credentials are never sent.</p>
+    </div>
+    <form action="/settings/market-data" method="post" class="scope-form account-form settings-form-stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field">
+        <label for="market-provider">Market-data provider</label>
+        <select id="market-provider" name="provider">
+          <option value="none" {% if market_config.provider == 'none' %}selected{% endif %}>Disabled</option>
+          <option value="ecb_only" {% if market_config.provider == 'ecb_only' %}selected{% endif %}>ECB daily reference FX only</option>
+          <option value="yahoo_finance" {% if market_config.provider == 'yahoo_finance' %}selected{% endif %}>Yahoo Finance (optional yfinance, personal/permitted use only)</option>
+          <option value="eodhd" {% if market_config.provider == 'eodhd' %}selected{% endif %}>EODHD (owner API token)</option>
+        </select>
+      </div>
+      <div class="checkbox-group">
+        <label class="checkbox-field"><input type="checkbox" name="enabled" value="yes" {% if market_config.enabled %}checked{% endif %}> <span>Enable market-data refresh during startup &amp; manual sync</span></label>
+        <label class="checkbox-field"><input type="checkbox" name="ecb_fx_enabled" value="yes" {% if market_config.ecb_fx_enabled %}checked{% endif %}> <span>Fetch public ECB daily reference FX rates</span></label>
+        <label class="checkbox-field"><input type="checkbox" name="portfolio_symbols_enabled" value="yes" {% if market_config.portfolio_symbols_enabled %}checked{% endif %}> <span>Allow querying verified public symbols held in my portfolios (confirm provider terms apply)</span></label>
+        <label class="checkbox-field"><input type="checkbox" name="include_intraday" value="yes" {% if market_config.include_intraday %}checked{% endif %}> <span>Include recent 1D intraday bars where supported</span></label>
+        <label class="checkbox-field"><input type="checkbox" name="include_metadata" value="yes" {% if market_config.include_metadata %}checked{% endif %}> <span>Cache optional public company metadata</span></label>
+      </div>
+      <button type="submit">Save market-data settings</button>
+    </form>
+    {% if market_config.enabled and market_config.provider != 'none' and refresh_job.network_enabled %}
+    {{ button(refresh_job, csrf, '/settings/market-data/refresh', 'Refresh market data', secondary=true) }}
+    {% endif %}
+    {% if market_summary and market_summary.exists %}
+    <p class="fine-print">Local cache: {{ market_summary.counts.get('daily_price', 0) }} daily prices · {{ market_summary.counts.get('quote_observation', 0) }} quotes · {{ market_summary.counts.get('fx_rate', 0) }} FX rates · {{ market_summary.counts.get('corporate_action', 0) }} corporate actions · {{ market_summary.counts.get('instrument_metadata', 0) }} metadata records.</p>
+    {% else %}
+    <p class="fine-print">No local market-data cache created yet. All Trading 212 portfolio valuations and P&amp;L remain fully functional offline.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endblock %}

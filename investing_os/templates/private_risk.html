@@ -1,0 +1,57 @@
+<section class="panel private-card" aria-labelledby="risk-coverage-heading">
+  <div class="private-card-heading">
+    <div>
+      <h2 id="risk-coverage-heading">How your money is distributed</h2>
+      {% if allocation_notice %}<p class="private-chart-note">{{ allocation_notice }}</p>{% endif %}
+      {% if allocation.status == 'ready' %}
+      <p class="private-chart-note">
+        {% if allocation.include_cash %}
+          Includes cash · Total {{ allocation.basis | money(allocation.currency) }} (Investments {{ allocation.investment_value | money(allocation.currency) }}, Cash {{ allocation.cash_value | money(allocation.currency) }})
+        {% else %}
+          Investments only · {{ allocation.basis | money(allocation.currency) }}{% if allocation.cash_value is not none and allocation.cash_value >= 0 %} (excludes {{ allocation.cash_value | money(allocation.currency) }} cash){% endif %}
+        {% endif %}
+        {% if allocation.date %} · Saved {{ allocation.date | timestamp_label }}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    <nav class="private-periods" aria-label="Weight basis">
+      <a href="{{ page_url(cash='yes') }}" {% if allocation.include_cash %}aria-current="true"{% endif %}>Include cash</a>
+      <a href="{{ page_url(cash=none) }}" {% if not allocation.include_cash %}aria-current="true"{% endif %}>Investments only</a>
+    </nav>
+  </div>
+  {% if allocation.status == 'ready' and allocation.investment_value > 0 %}
+  {% if low_coverage_breakdowns %}
+  <p class="private-chart-note">Classification coverage is incomplete. Share of invested value covered:</p>
+  <dl class="private-coverage-list">
+    {% for item in low_coverage_breakdowns %}
+    <div><dt>{{ item.title }}</dt><dd>{{ item.coverage | pct }}</dd></div>
+    {% endfor %}
+  </dl>
+  <details class="private-details">
+    <summary>View incomplete breakdowns</summary>
+    <div class="private-risk-grid">
+      {% for item in low_coverage_breakdowns %}
+      {{ allocation_panel(allocation, item.dimension, item.title, item.id, show_footer=false) }}
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  <details class="private-details">
+    <summary>How exposures are classified</summary>
+    <p>Weights use direct reported holdings. Coverage measures the share of invested value with a known classification and excludes cash. Company headquarters can differ from where a business earns its revenue. Trading currency describes the listing. Unverified classifications appear as Unknown in the detailed breakdowns.</p>
+  </details>
+  {% endif %}
+</section>
+
+{% if allocation.holdings or allocation.investment_cash %}
+<div class="private-risk-grid">
+  {% if allocation.holdings and allocation.investment_value > 0 %}
+  {{ allocation_panel(allocation, 'holdings', 'Largest positions', 'risk-concentration', summary_rows=holding_allocation_rows, show_footer=false) }}
+  {% for item in risk_breakdowns %}
+    {% set issuer = item.dimension == 'issuer' %}
+    {{ allocation_panel(allocation, item.dimension, item.title, item.id, donut=issuer, summary_rows=issuer_allocation_rows if issuer else none, show_footer=false, coverage=item.coverage) }}
+  {% endfor %}
+  {% endif %}
+  {% if allocation.investment_cash %}{{ allocation_panel(allocation, 'investment_cash', 'Cash and investments', 'risk-balance', show_footer=true) }}{% endif %}
+</div>
+{% endif %}

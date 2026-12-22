@@ -1,0 +1,146 @@
+<section class="panel private-card" aria-labelledby="holdings-heading">
+  <div class="private-card-heading">
+    <div>
+      <h2 id="holdings-heading">Current positions</h2>
+      <p class="private-chart-note">Click any holding's name to open its full detail page, or expand Details for cost basis, currency impact and account breakdown.</p>
+    </div>
+    <span class="private-count">{{ positions | length }} {{ 'position' if positions | length == 1 else 'positions' }}</span>
+  </div>
+  {% set filter_type = 'holdings' %}{% include 'private_filters.html' %}
+  {% if mixed_position_currency and filters.get('sort') != 'name' %}<p class="private-chart-note">Values are ranked within each account currency.</p>{% endif %}
+  {% if positions %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Current positions">
+    <table class="private-table private-holdings-table">
+      <thead>
+        <tr>
+          <th scope="col">Investment</th>
+          <th scope="col" class="numeric hide-sm">Share price</th>
+          <th scope="col" class="numeric hide-sm">Today</th>
+          <th scope="col" class="numeric hide-sm">Cost &amp; avg price</th>
+          <th scope="col" class="numeric">Current value</th>
+          <th scope="col" class="numeric">Gain / Loss</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for holding in positions %}
+        {% set identity = holding.identity %}
+        {% set listing = identity.listing if identity else none %}
+        {% set d = holding.daily %}
+        {% set weight_num = holding.weight_pct | float if holding.weight_pct is not none else 0 %}
+        {% set bar_w = [100, (weight_num * 2.2) | round(1)] | min %}
+        <tr>
+          <th scope="row">
+            <div class="security-cell">
+              {{ security_badge(holding) }}
+              <div class="security-text">
+                <div>
+                  {{ security_name(holding, selected_account) }}
+                </div>
+                <span class="private-security-meta">
+                  {{ holding.quantity | quantity }} shares · {{ holding.account_name | default('—') }}
+                  {% if listing and listing.sector %} · {{ listing.sector }}{% endif %}
+                </span>
+                <details class="private-holding">
+                  <summary>Details{% if holding.accounts and holding.accounts | length > 1 %} &amp; {{ holding.accounts | length }} portfolios{% endif %}</summary>
+                  <dl class="private-holding-details">
+                    <div><dt>Quantity held</dt><dd>{{ holding.quantity | quantity }}</dd></div>
+                    <div><dt>Portfolio</dt><dd>{{ holding.account_name | default('—') }}</dd></div>
+                    <div><dt>Average purchase price</dt><dd>{{ holding.average_price_paid | default(none) | money(holding.quote_currency) }}</dd></div>
+                    <div><dt>Cost of current holdings</dt><dd>{{ holding.broker_cost | default(none) | money(holding.broker_value_currency) }}</dd></div>
+                    <div><dt>Share of portfolio</dt><dd>{{ holding.weight_pct | pct }}</dd></div>
+                    <div><dt>Sector</dt><dd>{{ listing.sector if listing and listing.sector else 'Unknown' }}</dd></div>
+                    <div><dt>Trading currency</dt><dd>{{ holding.quote_currency }}</dd></div>
+                    {% if d %}
+                      {% if d.previous_close is not none %}
+                        <div><dt>Previous close</dt><dd>{{ d.previous_close | money(holding.quote_currency) }}{% if d.previous_close_date %} ({{ d.previous_close_date | date_label }}){% endif %}{% if d.split_factor != 1 %} · split {{ d.split_factor }}:1{% endif %}</dd></div>
+                      {% endif %}
+                      <div><dt>Exchange session</dt><dd>{{ d.exchange }} · {{ d.session_state | replace('_', ' ') }}{% if d.is_previous_session %} (previous session){% endif %}</dd></div>
+                      {% if d.price_observed_at %}<div><dt>Price freshness</dt><dd>{{ d.freshness | replace('_', ' ') }} · {{ d.price_observed_at | timestamp_label }}</dd></div>{% endif %}
+                      {% if d.daily_price_effect_gbp is not none %}<div><dt>Daily price effect</dt><dd class="{{ d.daily_price_effect_gbp | movement_class }}">{{ d.daily_price_effect_gbp | signed_money('GBP') }}</dd></div>{% endif %}
+                      {% if d.daily_fx_effect_gbp is not none %}<div><dt>Daily currency effect</dt><dd class="{{ d.daily_fx_effect_gbp | movement_class }}">{{ d.daily_fx_effect_gbp | signed_money('GBP') }}</dd></div>{% endif %}
+                      {% if d.intraday_trades_count %}<div><dt>Intraday trades</dt><dd>{{ d.intraday_trades_count }} included in daily P&amp;L</dd></div>{% endif %}
+                    {% endif %}
+                    {% if holding.broker_fx_impact is not none %}<div><dt>Currency impact (FX)</dt><dd class="{{ holding.broker_fx_impact | movement_class }}">{{ holding.broker_fx_impact | signed_money(holding.broker_value_currency) }}</dd></div>{% endif %}
+                    {% if listing %}
+                      <div><dt>ISIN</dt><dd>{{ listing.isin }}</dd></div>
+                      <div><dt>Asset type</dt><dd>{{ listing.asset_type }}</dd></div>
+                      {% if listing.industry %}<div><dt>Industry</dt><dd>{{ listing.industry }}</dd></div>{% endif %}
+                      {% if listing.headquarters %}<div><dt>Headquarters</dt><dd>{{ listing.headquarters }}</dd></div>{% endif %}
+                      {% if listing.sources %}<div><dt>Identity evidence</dt><dd>{% for source in listing.sources %}<a href="{{ source }}" rel="noreferrer">Source {{ loop.index }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</dd></div>{% endif %}
+                    {% elif identity and identity.source %}
+                      <div><dt>Historical identity</dt><dd><a href="{{ identity.source }}" rel="noreferrer">Source</a></dd></div>
+                    {% endif %}
+                    {% if not listing and holding.name and holding.name != holding.ticker %}<div><dt>Broker label</dt><dd>{{ holding.name }}</dd></div>{% endif %}
+                    <div><dt>Research report</dt><dd>{% if listing and holding.research_url %}<a href="{{ holding.research_url }}" title="{{ holding.research_title }}">Open report</a>{% else %}{{ 'No report' if listing else 'Unverified issuer' }}{% endif %}</dd></div>
+                    {% if holding.canonical_key %}<div><dt>Full stock page</dt><dd><a href="/instrument/{{ holding.canonical_key | urlencode }}{% if selected_account %}?account={{ selected_account | urlencode }}{% endif %}">Open instrument details →</a></dd></div>{% endif %}
+                    {% if holding.accounts and holding.accounts | length > 1 %}
+                      <div>
+                        <dt>Account breakdown</dt>
+                        <dd>
+                          {% for leg in holding.accounts %}
+                          <span class="private-account-leg"><a href="/account/{{ leg.account_id }}">{{ leg.account_name }}</a>: {{ leg.quantity | quantity }} sh · {{ leg.broker_value | money(leg.broker_value_currency) }}{% if leg.broker_unrealised_pnl is not none %} (<span class="{{ leg.broker_unrealised_pnl | movement_class }}">{{ leg.broker_unrealised_pnl | signed_money(leg.broker_value_currency) }}{% if leg.basis_return_pct is not none %}, {{ leg.basis_return_pct | signed_pct }}{% endif %}</span>){% endif %}</span>
+                          {% endfor %}
+                        </dd>
+                      </div>
+                    {% endif %}
+                  </dl>
+                </details>
+              </div>
+            </div>
+          </th>
+
+          <td class="numeric hide-sm">
+            <span class="stack-main">{{ (d.latest_price if d and d.latest_price is not none else holding.quote | default(none)) | money(holding.quote_currency) }}</span>
+            {% if d and d.previous_close is not none %}
+              <span class="stack-sub">Prev {{ d.previous_close | money(holding.quote_currency) }}{% if d.is_delayed %} · Delayed{% elif d.is_previous_session %} · Prev session{% endif %}</span>
+            {% elif d and d.is_delayed %}
+              <span class="stack-sub">Delayed {{ d.delay_minutes or 15 }}m</span>
+            {% endif %}
+          </td>
+
+          <td class="numeric hide-sm">
+            {% if d and d.daily_change_pct is not none %}
+              <span class="stack-main {{ d.daily_change_pct | movement_class }}">{{ d.daily_change_pct | signed_pct }}</span>
+              <span class="stack-sub {% if d.daily_pnl_gbp is not none %}{{ d.daily_pnl_gbp | movement_class }}{% endif %}">
+                {% if d.daily_pnl_gbp is not none %}{{ d.daily_pnl_gbp | signed_money('GBP') }}{% if d.is_estimate %} Est.{% endif %}{% else %}{{ d.daily_change_native | signed_money(holding.quote_currency) }}{% endif %}
+              </span>
+            {% else %}<span class="private-currency">—</span>{% endif %}
+          </td>
+
+          <td class="numeric hide-sm">
+            <span class="stack-main">{{ holding.broker_cost | default(none) | money(holding.broker_value_currency) }}</span>
+            <span class="stack-sub">Avg {{ holding.average_price_paid | default(none) | money(holding.quote_currency) }}</span>
+          </td>
+
+          <td class="numeric">
+            <span class="stack-main">{{ holding.broker_value | money(holding.broker_value_currency) }}</span>
+            {% if holding.weight_pct is not none %}
+            <span class="stack-sub">
+              <span class="share-bar-wrap">
+                <svg class="share-bar-svg" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                  <rect class="share-bar-track" x="0" y="0" width="100" height="6" rx="3"/>
+                  <rect class="share-bar-fill" data-tone="{{ holding | badge_tone }}" x="0" y="0" width="{{ bar_w }}" height="6" rx="3"/>
+                </svg>
+                <span>{{ holding.weight_pct | pct }}</span>
+              </span>
+            </span>
+            {% endif %}
+          </td>
+
+          <td class="numeric">
+            {% if holding.broker_unrealised_pnl is not none %}
+              <span class="delta-pill {{ holding.broker_unrealised_pnl | movement_class }}">{{ holding.broker_unrealised_pnl | movement_arrow }} {{ holding.broker_unrealised_pnl | signed_money(holding.broker_value_currency) }}</span>
+              {% if holding.basis_return_pct is not none %}<span class="stack-sub {{ holding.basis_return_pct | movement_class }}">{{ holding.basis_return_pct | signed_pct }}</span>{% endif %}
+            {% else %}<span class="private-currency">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <details class="private-details">
+    <summary>About holding values and daily movements</summary>
+    <p>Prices, cost, current value and gain/loss on current holdings are broker figures. Daily share changes compare the latest available price against the previous regular-session close in the native trading currency, adjusted for known stock splits. Actual daily holding P&amp;L in GBP accounts for intraday trades and exchange-rate changes; where opening FX or full order history is unavailable, a current-quantity estimate is labelled Est. Share of portfolio divides position value by the owning portfolio’s total including cash.</p>
+  </details>
+  {% else %}<p class="private-empty">No holdings match this selection.</p>{% endif %}
+</section>

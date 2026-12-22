@@ -6,15 +6,15 @@ from pathlib import Path
 import sqlite3
 import sys
 from threading import Thread
-import webbrowser
 from time import sleep
+import webbrowser
 
 from .analysis_report import DEMO_WATCHLIST, analysis_summary, export_analysis
 from .attribution import attribution_summary
 from .exports import export_transactions
 from .fixture import bundled_benchmark, bundled_fixture, bundled_history, validate_fixture
 from .mock_broker import sync_demo, sync_status
-from .paths import database_path, external_path
+from .paths import database_path, external_path, private_database_path
 from .performance import performance_summary
 from .periods import PERIODS, trailing_start
 from .portfolio import portfolio_summary
@@ -23,12 +23,23 @@ from .risk import risk_summary
 from .store import ReconciliationFailed, backup, ingest, status
 
 
-def serve_dashboard(uvicorn, app, port, *, open_browser):
+def serve_dashboard(uvicorn, app, refresh, port, *, start_refresh=False, browser_path=None):
     class DashboardServer(uvicorn.Server):
         async def startup(self, sockets=None):
             await super().startup(sockets=sockets)
-            if self.started and not self.should_exit and open_browser:
-                Thread(target=webbrowser.open, args=(f"http://127.0.0.1:{port}",), daemon=True).start()
+            if self.started and not self.should_exit:
+                if start_refresh:
+                    refresh.launch()
+                if browser_path is not None:
+                    url = f"http://127.0.0.1:{port}{browser_path}"
+                    Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+
+        async def serve(self, sockets=None):
+            try:
+                await super().serve(sockets=sockets)
+            finally:
+                if refresh is not None:
+                    await refresh.close()
 
     config = uvicorn.Config(app, host="127.0.0.1", port=port, proxy_headers=False, access_log=False, workers=1)
     server = DashboardServer(config)
@@ -89,9 +100,16 @@ def main():
     check_report = commands.add_parser("check-report", help="Verify research publication metadata and rendering.")
     check_report.add_argument("company")
     check_report.add_argument("report_id")
-    dashboard_command = commands.add_parser("dashboard", help="Open the synthetic dashboard on localhost.")
+    dashboard_command = commands.add_parser("dashboard", help="Open the private dashboard on localhost.")
     dashboard_command.add_argument("--port", type=int, default=8765)
-    dashboard_command.add_argument("--no-browser", action="store_true", help="Print the URL without opening a browser.")
+    dashboard_command.add_argument("--no-refresh", action="store_true",
+                                   help="Open saved data without automatic or manual broker refresh.")
+    dashboard_command.add_argument("--credentials", type=Path,
+                                   help="Override the saved broker .env path for this dashboard session.")
+    dashboard_command.add_argument("--demo", action="store_true", help="Open the dashboard with fictional data.")
+    dashboard_command.add_argument("--no-browser", action="store_true", help="Run without opening a browser tab.")
+    dashboard_command.add_argument("--startup-refresh", action="store_true",
+                                   help="Refresh connected accounts when the dashboard opens.")
     ecb_command = commands.add_parser("ecb-rate", help="Calculate a dated FX rate from an official ECB CSV export.")
     ecb_command.add_argument("csv_path", type=Path)
     ecb_command.add_argument("source_currency")
@@ -105,18 +123,29 @@ def main():
                 raise ValueError("Port must be between 1 and 65535.")
             try:
                 import uvicorn
-                from .web import create_app
+                from .web import create_app, create_private_app
             except ModuleNotFoundError as error:
                 if error.name not in {"uvicorn", "fastapi", "jinja2"}:
                     raise
                 raise ValueError("Install the dashboard dependencies from requirements-dashboard.txt.") from None
+            from .dashboard_refresh import DashboardRefresh
+            from .live_store import LiveStore
 
-            path = database_path(args.data_dir)
-            if not path.exists():
-                seeded = sync_demo(path, history=True)
-                if seeded["status"] not in {"imported", "unchanged"}:
+            if args.demo:
+                if args.credentials or args.no_refresh or args.startup_refresh:
+                    raise ValueError("Use --demo without broker options.")
+                path = database_path(args.data_dir)
+                if not path.exists() and sync_demo(path, history=True)["status"] not in {"imported", "unchanged"}:
                     raise ValueError("Could not load the sample portfolios.")
-            return serve_dashboard(uvicorn, create_app(path), args.port, open_browser=not args.no_browser)
+                return serve_dashboard(uvicorn, create_app(path), None, args.port,
+                                       browser_path=None if args.no_browser else "/")
+            if args.no_refresh and args.startup_refresh:
+                raise ValueError("Choose either --no-refresh or --startup-refresh.")
+            path = private_database_path(args.data_dir)
+            refresh = DashboardRefresh(LiveStore(path), credentials=args.credentials, enabled=not args.no_refresh)
+            app = create_private_app(path, refresh=refresh)
+            return serve_dashboard(uvicorn, app, refresh, args.port, start_refresh=args.startup_refresh,
+                                   browser_path=None if args.no_browser else "/settings")
         if args.command == "ecb-rate":
             from .ecb import read_reference_rates, reference_rate
 

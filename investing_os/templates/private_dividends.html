@@ -1,0 +1,66 @@
+<section class="panel private-card" aria-labelledby="dividend-filter-heading">
+  <div class="private-card-heading">
+    <div>
+      <h2 id="dividend-filter-heading">Received dividends</h2>
+      <p class="private-chart-note">Saved dividend income grouped by payment currency.</p>
+    </div>
+  </div>
+  {% set filter_type = 'dividends' %}{% include 'private_filters.html' %}
+  {% if activity_limited %}<p class="private-chart-note">Income totals cover up to the latest 1,000 saved dividend entries per portfolio.</p>{% endif %}
+  {% if not dividends %}<p class="private-empty">No dividend payments were saved for this selection.</p>{% endif %}
+</section>
+{% for income in dividends %}
+<div class="private-overview-grid">
+  <section class="panel private-card private-dividend-chart" aria-labelledby="dividend-heading-{{ loop.index }}">
+    <div class="private-card-heading">
+      <h2 id="dividend-heading-{{ loop.index }}">Dividend income · {{ income.currency }}</h2>
+      <span class="private-count">{{ income.monthly | length }} {{ 'month' if income.monthly | length == 1 else 'months' }}</span>
+    </div>
+    <p class="private-display-amount">{{ income.total | money(income.currency) }}</p>
+    <div class="private-chart private-history-chart" data-private-chart="dividends" data-currency="{{ income.currency }}" hidden aria-hidden="true"></div>
+    <details class="private-details">
+      <summary>Monthly amounts</summary>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="{{ income.currency }} monthly dividend income">
+        <table class="private-table">
+          <thead><tr><th scope="col">Month</th><th scope="col" class="numeric">Income</th></tr></thead>
+          <tbody>{% for month in income.monthly | reverse %}
+            <tr data-chart-date="{{ month.period }}-01" data-chart-value="{{ month.amount }}">
+              <th scope="row">{{ month.period }}</th><td class="numeric">{{ month.amount | money(income.currency) }}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  <section class="panel private-card" aria-labelledby="dividend-breakdown-{{ loop.index }}">
+    <div class="private-card-heading">
+      <h2 id="dividend-breakdown-{{ loop.index }}">Income breakdown</h2>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Annual dividend income">
+      <table class="private-table">
+        <thead><tr><th scope="col">Year</th><th scope="col" class="numeric">Income</th></tr></thead>
+        <tbody>{% for year in income.annual | reverse %}
+          <tr><th scope="row">{{ year.period }}</th><td class="numeric is-positive">{{ year.amount | money(income.currency) }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="private-subsection">
+      <h3>By company</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Dividend income by company">
+        <table class="private-table">
+          <thead><tr><th scope="col">Company</th><th scope="col" class="numeric">Income</th></tr></thead>
+          <tbody>{% for issuer in income.issuers %}
+            <tr><th scope="row">{{ issuer.label }}</th><td class="numeric">{{ issuer.amount | money(income.currency) }}</td></tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+<section class="panel private-card" aria-labelledby="dividend-transactions-{{ loop.index }}">
+  <div class="private-card-heading">
+    <h2 id="dividend-transactions-{{ loop.index }}">Dividend transactions · {{ income.currency }}</h2>
+  </div>
+  {{ activity_table(income.transactions, 'Dividend transactions ' ~ income.currency, false) }}
+</section>
+{% endfor %}

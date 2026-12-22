@@ -1,4 +1,4 @@
-"""Install and open the synthetic dashboard using a project virtual environment."""
+"""Install and open the local portfolio dashboard using a project virtual environment."""
 
 import os
 from pathlib import Path
@@ -27,9 +27,18 @@ def main():
                 cwd=project, check=True,
             )
             installed.write_bytes(wanted)
-        return subprocess.call(
+        with subprocess.Popen(
             [str(executable), "-m", "investing_os", "dashboard", *sys.argv[1:]], cwd=project,
-        )
+        ) as dashboard:
+            try:
+                return dashboard.wait()
+            except KeyboardInterrupt:
+                # Uvicorn also receives Ctrl+C. Let it close the broker runner first.
+                try:
+                    dashboard.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    dashboard.terminate()
+                return 0
     except KeyboardInterrupt:
         return 0
     except (OSError, subprocess.CalledProcessError):

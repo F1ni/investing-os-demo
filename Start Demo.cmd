@@ -5,7 +5,7 @@ where py >nul 2>&1
 if errorlevel 1 goto use_python
 py -3 -c "import sys; sys.exit(sys.version_info < (3, 12))" >nul 2>&1
 if errorlevel 1 goto use_python
-py -3 start.py %*
+py -3 start.py --demo %*
 goto done
 
 :use_python
@@ -15,7 +15,7 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-python start.py %*
+python start.py --demo %*
 
 :done
 if errorlevel 1 (

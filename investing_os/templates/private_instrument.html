@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% from "private_identity.html" import security_badge %}
+{% block title %}{{ title }} | Investing OS{% endblock %}
+{% block scripts %}
+  <link rel="stylesheet" href="/static/private-dashboard.css">
+  <script src="/static/vendor/echarts.min.js" defer></script>
+  <script src="/static/private-charts.js" defer></script>
+{% endblock %}
+{% block body %}
+<div class="private-dashboard">
+  {% if error or not detail %}
+  <header class="page-head private-page-head">
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="page-description"><a class="private-card-link" href="/holdings">← Back to holdings</a></p>
+    </div>
+  </header>
+  <section class="panel empty-state"><h2>Instrument unavailable</h2><p>{{ error }}</p></section>
+  {% else %}
+  {% set pos = detail.position %}
+  {% set ident = pos.identity or {} %}
+  {% set listing = ident.listing if ident else none %}
+  {% set d = pos.daily %}
+  {% set sc = detail.stock_chart %}
+  {% set meta = detail.metadata %}
+  {% set latest_price = (d.latest_price if d and d.latest_price is not none else pos.quote) %}
+
+  <header class="page-head private-page-head">
+    <div class="security-cell">
+      {{ security_badge(pos) }}
+      <div>
+        <p class="private-breadcrumb"><a href="/">Overview</a> · <a href="/holdings">Holdings</a></p>
+        <h1>{{ ident.name if ident and ident.name else (pos.name or pos.ticker) }}</h1>
+        <p class="page-description"><strong>{{ ident.ticker or pos.ticker }}</strong></p>
+      </div>
+    </div>
+    {% if detail.holding_accounts | length > 1 %}
+    <div class="page-actions">
+      <nav class="private-periods" aria-label="Position scope">
+        <a href="/instrument/{{ detail.canonical_key }}?range={{ sc.range }}" {% if not detail.selected_account %}aria-current="true"{% endif %}>Combined ({{ detail.holding_accounts | length }})</a>
+        {% for acc in detail.holding_accounts %}
+        <a href="/instrument/{{ detail.canonical_key }}?account={{ acc.id }}&amp;range={{ sc.range }}" {% if detail.selected_account == acc.id %}aria-current="true"{% endif %}>{{ acc.display_name }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% endif %}
+  </header>
+
+  <section class="panel private-card" aria-labelledby="personal-position-heading">
+    <div class="private-card-heading">
+      <h2 id="personal-position-heading">Your position</h2>
+    </div>
+    <dl class="private-instrument-metrics private-instrument-primary">
+      <div>
+        <dt>Current price</dt>
+        <dd class="private-instrument-value">{{ latest_price | money(pos.quote_currency) }}</dd>
+        {% if latest_price is not none %}
+        <dd class="private-instrument-note">
+          {% if d and d.latest_price is not none %}
+            {% if d.is_previous_session %}Previous session
+            {% elif d.is_delayed %}Delayed{% if d.delay_minutes %} {{ d.delay_minutes }}m{% endif %}
+            {% elif d.price_source == 'trading212_broker' %}Broker quote
+            {% else %}Market snapshot{% endif %}
+            {% if d.price_observed_at %} · {{ d.price_observed_at | timestamp_label }}{% endif %}
+          {% else %}
+            Broker quote{% if pos.quote_observed_at %} · {{ pos.quote_observed_at | timestamp_label }}{% endif %}
+          {% endif %}
+        </dd>
+        {% endif %}
+      </div>
+      <div>
+        <dt>Current holding value</dt>
+        <dd class="private-instrument-value">{{ pos.broker_value | money(pos.broker_value_currency) }}</dd>
+      </div>
+      <div>
+        <dt>Unrealised P&amp;L <button type="button" class="info-tip" aria-label="About unrealised P&L">i<span class="info-tip-box">Broker-reported gain or loss on shares you still hold.</span></button></dt>
+        <dd class="private-instrument-value {{ pos.broker_unrealised_pnl | movement_class }}">{{ pos.broker_unrealised_pnl | signed_money(pos.broker_value_currency) }}</dd>
+        {% if pos.basis_return_pct is not none %}
+        <dd class="private-instrument-return {{ pos.basis_return_pct | movement_class }}">
+          {{ pos.basis_return_pct | signed_pct }}{% if pos.basis_status == 'partial' %} <span class="private-instrument-note">· Partial cost basis</span>{% endif %}
+        </dd>
+        {% endif %}
+      </div>
+    </dl>
+    <dl class="private-instrument-metrics private-instrument-secondary">
+      <div><dt>Average purchase price</dt><dd>{{ pos.average_price_paid | money(pos.quote_currency) }}</dd></div>
+      <div>
+        <dt>Currency impact (FX)</dt>
+        <dd class="{{ pos.broker_fx_impact | movement_class }}">{{ pos.broker_fx_impact | signed_money(pos.broker_value_currency) }}</dd>
+        {% if 0 < pos.fx_covered_accounts < pos.account_count %}
+        <dd class="private-instrument-note">{{ pos.fx_covered_accounts }} of {{ pos.account_count }} portfolios</dd>
+        {% endif %}
+      </div>
+      {% if pos.quantity is not none %}
+      <div><dt>Quantity held</dt><dd>{{ pos.quantity | quantity }}</dd></div>
+      {% endif %}
+    </dl>
+
+    <details class="private-details private-instrument-details">
+      <summary>More details</summary>
+      <dl class="private-instrument-metrics private-instrument-metadata">
+        <div><dt>Portfolio</dt><dd>{{ pos.account_name }}</dd></div>
+        <div><dt>Share of portfolio</dt><dd>{{ pos.weight_pct | pct }}</dd></div>
+        <div><dt>Cost of current holding</dt><dd>{{ pos.broker_cost | money(pos.broker_value_currency) }}</dd></div>
+        <div><dt>Trading currency</dt><dd>{{ pos.quote_currency or 'Unavailable' }}</dd></div>
+        <div><dt>Exchange</dt><dd>{{ (listing.exchange if listing else none) or 'Unknown' }}</dd></div>
+        <div><dt>Exchange session at snapshot</dt><dd>{{ (d.session_state | replace('_', ' ') | capitalize) if d and d.session_state else 'Unavailable' }}</dd></div>
+        <div><dt>Sector</dt><dd>{{ (listing.sector if listing else none) or 'Unknown' }}</dd></div>
+        <div><dt>Company headquarters</dt><dd>{{ (listing.headquarters if listing else none) or 'Unknown' }}</dd></div>
+        <div><dt>Asset type</dt><dd>{{ (listing.asset_type if listing else none) or 'Unknown' }}</dd></div>
+        <div><dt>Broker label</dt><dd>{{ pos.name or pos.ticker }}{% if pos.name and pos.name != pos.ticker %} · {{ pos.ticker }}{% endif %}</dd></div>
+        {% if pos.isin %}<div><dt>ISIN</dt><dd>{{ pos.isin }}</dd></div>{% endif %}
+        <div>
+          <dt>Daily holding P&amp;L</dt>
+          <dd class="{{ (d.daily_pnl_gbp if d else none) | movement_class }}">
+            {{ (d.daily_pnl_gbp if d else none) | signed_money('GBP') }}{% if d and d.daily_pnl_gbp is not none and d.is_estimate %} (est.){% endif %}
+          </dd>
+        </div>
+        {% if d and d.daily_change_pct is not none %}
+        <div>
+          <dt>{{ 'Previous session move' if d.is_previous_session else 'Daily share price move' }}</dt>
+          <dd class="{{ d.daily_change_pct | movement_class }}">{{ d.daily_change_native | signed_money(pos.quote_currency) }} ({{ d.daily_change_pct | signed_pct }})</dd>
+          {% if d.previous_close is not none %}<dd class="private-instrument-note">Previous close {{ d.previous_close | money(pos.quote_currency) }}</dd>{% endif %}
+        </div>
+        {% endif %}
+        {% if not detail.reports %}
+        <div><dt>Research report</dt><dd>{{ 'No saved report' if detail.has_verified_issuer else 'Issuer identity unverified' }}</dd></div>
+        {% endif %}
+      </dl>
+      {% if detail.combined_position.accounts | length > 1 %}
+      <div class="private-subsection">
+        <h3>Account breakdown</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Account breakdown">
+          <table class="private-table">
+            <thead>
+              <tr>
+                <th scope="col">Portfolio</th>
+                <th scope="col" class="numeric">Qty</th>
+                <th scope="col" class="numeric">Avg price</th>
+                <th scope="col" class="numeric">Cost</th>
+                <th scope="col" class="numeric">Value</th>
+                <th scope="col" class="numeric">Gain / Loss</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for leg in detail.combined_position.accounts %}
+              <tr>
+                <th scope="row"><a href="/instrument/{{ detail.canonical_key }}?account={{ leg.account_id }}&amp;range={{ sc.range }}">{{ leg.account_name }}</a></th>
+                <td class="numeric">{{ leg.quantity | quantity }}</td>
+                <td class="numeric">{{ leg.average_price_paid | money(leg.quote_currency) }}</td>
+                <td class="numeric">{{ leg.broker_cost | money(leg.broker_value_currency) }}</td>
+                <td class="numeric">{{ leg.broker_value | money(leg.broker_value_currency) }}</td>
+                <td class="numeric {{ leg.broker_unrealised_pnl | movement_class }}">
+                  {{ leg.broker_unrealised_pnl | signed_money(leg.broker_value_currency) }}
+                  {% if leg.basis_return_pct is not none %}<span class="private-security-meta {{ leg.basis_return_pct | movement_class }}">{{ leg.basis_return_pct | signed_pct }}</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if meta and (meta.fifty_two_week_high or meta.pe_ratio or meta.dividend_yield or meta.summary or meta.exchange or meta.sector or meta.country or meta.asset_type or meta.industry) %}
+      <details class="private-details">
+        <summary>Cached public metadata ({{ meta.source }})</summary>
+        <dl class="private-holding-details">
+          {% if meta.fifty_two_week_low and meta.fifty_two_week_high %}
+            <div><dt>52-week range</dt><dd>{{ meta.fifty_two_week_low | money(meta.quote_currency or pos.quote_currency) }} – {{ meta.fifty_two_week_high | money(meta.quote_currency or pos.quote_currency) }}</dd></div>
+          {% endif %}
+          {% if meta.pe_ratio %}<div><dt>Trailing P/E</dt><dd>{{ meta.pe_ratio }}</dd></div>{% endif %}
+          {% if meta.dividend_yield %}<div><dt>Dividend yield</dt><dd>{{ meta.dividend_yield }}</dd></div>{% endif %}
+          {% if meta.exchange %}<div><dt>Exchange</dt><dd>{{ meta.exchange }}</dd></div>{% endif %}
+          {% if meta.sector %}<div><dt>Sector</dt><dd>{{ meta.sector }}</dd></div>{% endif %}
+          {% if meta.country %}<div><dt>Country</dt><dd>{{ meta.country }}</dd></div>{% endif %}
+          {% if meta.asset_type %}<div><dt>Asset type</dt><dd>{{ meta.asset_type }}</dd></div>{% endif %}
+          {% if meta.industry %}<div><dt>Industry</dt><dd>{{ meta.industry }}</dd></div>{% endif %}
+          <div><dt>Cached at</dt><dd>{{ meta.observed_at | timestamp_label }}</dd></div>
+        </dl>
+        {% if meta.summary %}<p>{{ meta.summary }}</p>{% endif %}
+      </details>
+      {% endif %}
+    </details>
+  </section>
+
+  <section class="panel private-card" aria-labelledby="stock-price-heading">
+    <div class="private-chart-toolbar private-card-heading">
+      <h2 id="stock-price-heading">Price history <span class="private-count">({{ sc.currency }})</span></h2>
+      <nav class="private-periods" aria-label="Stock chart range">
+        {% for code, label in detail.stock_ranges %}
+        <a href="/instrument/{{ detail.canonical_key }}?{% if detail.selected_account %}account={{ detail.selected_account }}&amp;{% endif %}range={{ code }}" {% if sc.range == code %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+
+    {% if sc.price_change is not none %}
+    <div class="private-range-summary">
+      <span class="private-range-badge">{{ sc.range | upper }}</span>
+      <span class="private-range-delta {{ sc.price_change | movement_class }}">
+        {{ sc.price_change | signed_money(sc.currency) }}
+        {% if sc.price_change_pct is not none %} ({{ sc.price_change_pct | signed_pct }}){% endif %}
+      </span>
+      <span class="private-range-meta">{{ sc.start_price | money(sc.currency) }} → {{ sc.end_price | money(sc.currency) }}</span>
+    </div>
+    {% endif %}
+
+    {% if sc.points %}
+    <div class="private-chart private-history-chart"
+         data-private-chart="stock"
+         data-currency="{{ sc.currency }}"
+         data-mode="value"
+         data-series-style="{{ 'line' if sc.points | length >= 2 else 'scatter' }}"
+         data-range="{{ sc.range }}"
+         data-direction="{{ 'positive' if sc.price_change is not none and sc.price_change > 0 else ('negative' if sc.price_change is not none and sc.price_change < 0 else 'neutral') }}"
+         hidden aria-hidden="true"></div>
+    <p class="private-chart-note">{{ sc.coverage_label }}.</p>
+    <details class="private-details">
+      <summary>Cached stock price points</summary>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Stock price history">
+        <table class="private-table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col" class="numeric">Price ({{ sc.currency }})</th></tr></thead>
+          <tbody>
+            {% for pt in sc.points | reverse %}
+            <tr data-chart-date="{{ pt.date }}" data-chart-value="{{ pt.price }}" data-chart-origin="{{ pt.origin }}">
+              <th scope="row">{{ pt.date | timestamp_label }}</th>
+              <td><span class="private-currency">{{ pt.origin }}</span></td>
+              <td class="numeric">{{ pt.price | money(sc.currency) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% else %}
+    <p class="private-empty">{{ sc.coverage_label }}</p>
+    {% endif %}
+
+  </section>
+
+  {% if detail.reports %}
+  <section class="panel private-card" aria-labelledby="instrument-research-heading">
+    <div class="private-card-heading">
+      <h2 id="instrument-research-heading">Company research reports</h2>
+      <a class="private-card-link" href="/research">Research library →</a>
+    </div>
+    <ul class="private-activity-list">
+      {% for rep in detail.reports %}
+      <li>
+        <div>
+          <a class="private-security-name" href="{{ rep.url }}">{{ rep.title }}</a>
+          <span class="private-security-meta">Research {{ rep.research_date | date_label }}{% if rep.reporting_period %} · {{ rep.reporting_period }}{% endif %}</span>
+        </div>
+        <a class="private-card-link" href="{{ rep.url }}">Open report</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <!-- Historical trades and dividends for this instrument -->
+  <div class="private-overview-grid private-overview-lower">
+    <section class="panel private-card" aria-labelledby="instrument-orders-heading">
+      <div class="private-card-heading">
+        <h2 id="instrument-orders-heading">Purchases &amp; sales</h2>
+        <span class="private-count">{{ detail.orders | length }} {{ 'trade' if detail.orders | length == 1 else 'trades' }}</span>
+      </div>
+      {% if detail.orders %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Historical purchases and sales">
+        <table class="private-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Portfolio</th>
+              <th scope="col">Type</th>
+              <th scope="col" class="numeric">Quantity</th>
+              <th scope="col" class="numeric">Trade price</th>
+              <th scope="col" class="numeric">Net amount</th>
+              <th scope="col" class="numeric">Realised gain</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in detail.orders[:50] %}
+            <tr>
+              <th scope="row">{{ order.occurred_at | timestamp_label }}</th>
+              <td>{{ order.account_name }}</td>
+              <td><span class="private-activity-badge" data-category="{{ 'purchase' if order.side == 'BUY' else 'sale' }}">{{ 'Buy' if order.side == 'BUY' else 'Sell' }}</span></td>
+              <td class="numeric">{{ order.quantity | quantity }}</td>
+              <td class="numeric">{{ order.quote | money(order.quote_currency) }}</td>
+              <td class="numeric">{{ order.amount | money(order.currency) }}</td>
+              <td class="numeric {{ order.get('broker_realised_pnl') | movement_class }}">{% if order.get('broker_realised_pnl') is not none %}{{ order.get('broker_realised_pnl') | signed_money(order.currency) }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="private-empty">No saved purchases or sales recorded for this holding.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel private-card" aria-labelledby="instrument-dividends-heading">
+      <div class="private-card-heading">
+        <h2 id="instrument-dividends-heading">Received dividends</h2>
+        {% if detail.dividend_totals %}
+        <span class="private-count">{% for ccy, amt in detail.dividend_totals %}{{ amt | money(ccy) }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+        {% endif %}
+      </div>
+      {% if detail.dividends %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Received dividends">
+        <table class="private-table">
+          <thead>
+            <tr>
+              <th scope="col">Paid on</th>
+              <th scope="col">Portfolio</th>
+              <th scope="col" class="numeric">Gross / share</th>
+              <th scope="col" class="numeric">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for div in detail.dividends[:50] %}
+            <tr>
+              <th scope="row">{{ div.occurred_at | timestamp_label }}</th>
+              <td>{{ div.account_name }}</td>
+              <td class="numeric">{{ div.gross_per_share | default(none) | money(div.currency) }}</td>
+              <td class="numeric is-positive">{{ div.amount | signed_money(div.currency) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="private-empty">No saved dividend payouts recorded for this holding.</p>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

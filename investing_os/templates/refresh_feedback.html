@@ -1,0 +1,28 @@
+{% if notice %}<p class="inline-notice" data-tone="success" role="status">{{ notice }}</p>{% endif %}
+{% if refresh_job and refresh_job.state == 'running' %}
+<p class="inline-notice" data-tone="info" role="status" id="refresh-status"
+   data-generation="{{ refresh_job.generation }}" data-revision='{{ refresh_revision | tojson }}'
+   data-page="{{ active_page }}">{% if refresh_job.market_only %}Refreshing market data.{% else %}Refreshing portfolios.{% endif %} Saved values remain available.</p>
+{% elif refresh_job and refresh_job.state in ['complete', 'failed'] %}
+  {% set counts = refresh_job.counts %}
+  {% set tone = 'error' if (refresh_job.state == 'failed' or counts.failed) else ('warning' if (counts.busy or counts.skipped) else 'success') %}
+  <p class="inline-notice" data-tone="{{ tone }}" role="status">
+    {% if counts.updated %}
+    Refresh complete. Updated {{ counts.updated }} {{ 'portfolio' if counts.updated == 1 else 'portfolios' }}.
+    {% endif %}
+    {% if refresh_job.market_only and refresh_job.market_status not in ['failed', 'skipped'] %}Market-data refresh finished.{% endif %}
+    {% if refresh_job.market_only and refresh_job.market_status == 'skipped' %}Market-data refresh was skipped.{% endif %}
+    {% if refresh_job.market_status == 'failed' %}Market data could not be refreshed.{% endif %}
+    {% if refresh_job.state == 'failed' and not counts.failed and refresh_job.market_status != 'failed' %}
+    The broker runner could not complete the refresh. Any saved portfolio remains available.
+    {% endif %}
+    {% if counts.failed %}{{ counts.failed }} {{ 'portfolio failed' if counts.failed == 1 else 'portfolios failed' }} to refresh. Any saved values remain available.{% endif %}
+    {% if counts.busy %}{{ counts.busy }} {{ 'portfolio was' if counts.busy == 1 else 'portfolios were' }} already refreshing. Try again after the current refresh finishes.{% endif %}
+    {% if counts.skipped %}{{ counts.skipped }} {{ 'portfolio was' if counts.skipped == 1 else 'portfolios were' }} no longer available for this refresh.{% endif %}
+    {% if not refresh_job.market_only and refresh_job.state == 'complete' and not (counts.updated or counts.failed or counts.busy or counts.skipped) %}Refresh finished. No portfolios were updated.{% endif %}
+  </p>
+{% elif refresh_job and refresh_job.connector in ['missing', 'incompatible', 'unavailable'] and refresh_job.network_enabled and not notice %}
+<p class="inline-notice" data-tone="offline" role="status">Broker refresh requires a compatible local connector. <a href="/settings#broker-integration">See Account settings</a>.</p>
+{% elif refresh_job and not refresh_job.enabled and not notice %}
+<p class="inline-notice" data-tone="offline" role="status">Offline mode. Trading 212 refresh is disabled.</p>
+{% endif %}
